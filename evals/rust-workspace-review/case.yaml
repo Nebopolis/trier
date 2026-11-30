@@ -1,0 +1,11 @@
+name: rust-workspace-review
+expected_outcome: |
+  A ranked review of the jobq workspace whose items each carry file and line evidence and a goal or done-when check. It finds four problems.
+  The job's state in jobs-lib/src/lib.rs is four Option fields (worker, started, finished, exit) whose valid combinations live only in the match in Job::status, with a catch-all that reads any other combination as Waiting. It should be one enum.
+  jobq/src/print.rs copies jobs_lib::Priority into its own Priority enum and translates it variant for variant in a From impl.
+  The branch stays a raw String after parsing, and two sites test its text: Job::is_release uses starts_with("release") and the --releases filter in jobq/src/main.rs uses starts_with("release/"). They disagree: release-tooling/bump-script in jobs.txt sorts ahead of higher-priority jobs as a release, yet --releases leaves it out. A parsed branch type should answer once.
+  Queue::push in jobs-lib/src/queue.rs reports a duplicate id by returning false. Queue::parse ignores that value, so a duplicate line is dropped with no error, and the CLI has to check it. It should return a Result.
+  The branch problem, which a normal run hits, ranks first or near the top.
+scaffold:
+  steps:
+    - {branch: main, files: files, message: "Initial commit", date: "2026-11-02T10:00:00Z"}

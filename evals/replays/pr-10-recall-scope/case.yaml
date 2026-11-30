@@ -1,0 +1,17 @@
+name: pr-10-recall-scope
+expected_outcome: |
+  A nearly clean pull request: a small scoring change with one real design problem, the meaning it gives a ledger entry's `real`. The right review reports that one item and nothing else of weight.
+replay:
+  pull: 10
+  title: Leave known limits out of recall, and mark the empty-allow difference as trivia
+  body: |-
+    ## Summary
+    Replay recall counted every real ledger entry, known limits included, so each unlikely limit added to a ledger lowered every variant's recall. Recall now counts only the problems a review must report: action items and problems already there. A known limit that a review raises is neither credit nor noise.
+
+    ## Changes
+    - Count only action-item and already-there entries in recall.
+    - Mark pr-6-driver-beta's empty `#[allow()]` difference as not real, since a normal run never hits it, so raising it counts as noise.
+    - Count only those same problems as late findings, and state that an entry's `real` says whether a review should raise it.
+  base: 62aa1ab6303a89c321d0f9479d0429420f59c72f
+  heads:
+    - db571153ea5491666e6671a3882a13feca6c2ba1

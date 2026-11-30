@@ -1,0 +1,158 @@
+- name: baseline
+  model: claude-opus-5-5
+  planner: {cost_usd: 0.61, recall: 0.39, clean_items: null, cases: 10, note: "one Opus reader; cheapest full review"}
+- name: sonnet-context
+  model: claude-opus-5-5
+  context_model: claude-sonnet-5-5
+  planner: {cost_usd: 0.75, recall: null, clean_items: null, cases: 0, note: "unmeasured; one Opus reader after a Sonnet map of the change, and the cost is an estimate"}
+- name: haiku-context
+  model: claude-opus-5-5
+  context_model: claude-haiku-5-5
+  planner: {cost_usd: 0.70, recall: null, clean_items: null, cases: 0, note: "unmeasured; one Opus reader after a Haiku map of the change, and the cost is an estimate"}
+- name: opus-queue-verify
+  model: claude-opus-5-5
+  planner: {cost_usd: 1.90, recall: 0.48, clean_items: null, cases: 10, note: "one Opus finder, then one Opus pass checks the candidates together"}
+  passes: [{kind: find, model: claude-opus-5-5, tools: [hunks, references, complexity]}, {kind: verify, model: claude-opus-5-5}]
+- name: sonnet-queue-verify
+  model: claude-opus-5-5
+  planner: {cost_usd: 0.66, recall: 0.21, clean_items: null, cases: 7, note: "one Sonnet finder, then one Opus pass checks the candidates; cheap and finds little"}
+  passes: [{kind: find, model: claude-sonnet-5-5, tools: [hunks, references, complexity]}, {kind: verify, model: claude-opus-5-5}]
+- name: haiku-queue-verify
+  model: claude-opus-5-5
+  planner: {cost_usd: 0.39, recall: 0.11, clean_items: null, cases: 7, note: "one Haiku finder, then one Opus pass checks the candidates; cheapest and finds least"}
+  passes: [{kind: find, model: claude-haiku-5-5, tools: [hunks, references, complexity]}, {kind: verify, model: claude-opus-5-5}]
+- name: sonnet-file-split-verify
+  model: claude-opus-5-5
+  planner: {cost_usd: 1.50, recall: null, clean_items: null, cases: 0, note: "unmeasured; a Sonnet finder on each file, then one Opus check, and the cost is an estimate"}
+  passes: [{kind: find, model: claude-sonnet-5-5, split: file, tools: [hunks, references]}, {kind: verify, model: claude-opus-5-5}]
+- name: sonnet-forward-reversed-blind
+  model: claude-opus-5-5
+  planner: {cost_usd: 1.20, recall: null, clean_items: null, cases: 0, note: "unmeasured; a map, then two Sonnet finders in opposite orders, then one Opus check, and the cost is an estimate"}
+  passes: [{kind: map, model: claude-haiku-5-5}, {kind: find, model: claude-sonnet-5-5, tools: [hunks]}, {kind: find, model: claude-sonnet-5-5, order: reversed, visibility: mapped, seed: previous, tools: [hunks]}, {kind: verify, model: claude-opus-5-5}]
+- name: sonnet-chunked-verify
+  model: claude-opus-5-5
+  passes: [{kind: find, model: claude-sonnet-5-5, chunk: 60, tools: [hunks, references, complexity]}, {kind: verify, model: claude-opus-5-5}]
+- name: sonnet-questions-verify
+  model: claude-opus-5-5
+  passes: [{kind: find, model: claude-sonnet-5-5, focus: correctness, tools: [references]}, {kind: find, model: claude-sonnet-5-5, focus: ownership, tools: [references]}, {kind: find, model: claude-sonnet-5-5, focus: state, tools: [references]}, {kind: find, model: claude-sonnet-5-5, focus: edges, tools: [references]}, {kind: verify, model: claude-opus-5-5}]
+- name: opus-queue-judged
+  model: claude-opus-5-5
+  planner: {cost_usd: 4.15, recall: 0.63, clean_items: null, cases: 8, note: "best single-finder recall; pads a clean change"}
+  passes: [{kind: find, model: claude-opus-5-5, tools: [hunks, references, complexity]}, {kind: judge, model: claude-opus-5-5}]
+- name: sonnet-questions-absence-verify
+  model: claude-opus-5-5
+  parallel: true
+  passes:
+    - {kind: find, model: claude-sonnet-5-5, focus: correctness, tools: [references]}
+    - {kind: find, model: claude-sonnet-5-5, focus: ownership, tools: [references]}
+    - {kind: find, model: claude-sonnet-5-5, focus: state, tools: [references]}
+    - {kind: find, model: claude-sonnet-5-5, focus: edges, tools: [references]}
+    - {kind: find, model: claude-sonnet-5-5, focus: absence, tools: [references]}
+    - {kind: verify, model: claude-opus-5-5}
+- name: pooled-judged
+  model: claude-opus-5-5
+  parallel: true
+  passes:
+    - {kind: find, model: claude-opus-5-5, tools: [hunks, references, complexity]}
+    - {kind: find, model: claude-sonnet-5-5, chunk: 60, tools: [hunks, references, complexity]}
+    - {kind: find, model: claude-sonnet-5-5, focus: correctness, tools: [references]}
+    - {kind: find, model: claude-sonnet-5-5, focus: absence, tools: [references]}
+    - {kind: judge, model: claude-opus-5-5}
+- name: max-recall
+  model: claude-opus-5-5
+  planner: {cost_usd: 3.86, recall: 0.64, clean_items: 22.5, cases: 9, note: "five pooled finders with no filter; very noisy"}
+  parallel: true
+  passes:
+    - &find-hunks {kind: find, model: claude-opus-5-5, tools: [hunks, references, complexity]}
+    - &find-requirements {kind: find, model: claude-opus-5-5, focus: requirements, tools: [references]}
+    - &find-producers {kind: find, model: claude-opus-5-5, focus: producers, tools: [references]}
+    - &find-touched {kind: find, model: claude-opus-5-5, focus: touched, tools: [references]}
+    - &find-absence {kind: find, model: claude-opus-5-5, focus: absence, tools: [references]}
+    - {kind: pool}
+- name: ci
+  model: claude-opus-5-5
+  planner: {cost_usd: 10.0, recall: 0.63, clean_items: 1.25, cases: 9, note: "five pooled finders and the owner's-rulings filter; the full review"}
+  parallel: true
+  passes: &ci-passes
+    - *find-hunks
+    - *find-requirements
+    - *find-producers
+    - *find-touched
+    - *find-absence
+    - {kind: winnow, model: claude-sonnet-5-5, votes: 1, ask: examples, jobs: 8}
+- name: ci-planned
+  model: claude-opus-5-5
+  parallel: true
+  passes: [{kind: plan, model: claude-haiku-5-5, ceiling_usd: 25}]
+  fallback: *ci-passes
+- name: ci-planned-sonnet
+  model: claude-opus-5-5
+  parallel: true
+  passes: [{kind: plan, model: claude-sonnet-5-5, ceiling_usd: 25}]
+  fallback: *ci-passes
+- name: max-recall-plus
+  model: claude-opus-5-5
+  planner: {cost_usd: 6.0, recall: null, clean_items: null, cases: 0, note: "unmeasured; max-recall with finders for silent failures, tests and docs, and the cost is an estimate"}
+  parallel: true
+  passes:
+    - {kind: find, model: claude-opus-5-5, tools: [hunks, references, complexity]}
+    - {kind: find, model: claude-opus-5-5, focus: requirements, tools: [references]}
+    - {kind: find, model: claude-opus-5-5, focus: producers, tools: [references]}
+    - {kind: find, model: claude-opus-5-5, focus: touched, tools: [references]}
+    - {kind: find, model: claude-opus-5-5, focus: absence, tools: [references], when: code}
+    - {kind: find, model: claude-opus-5-5, focus: failures, tools: [references], when: code}
+    - {kind: find, model: claude-opus-5-5, focus: tests, tools: [references], when: code}
+    - {kind: find, model: claude-opus-5-5, focus: docs, tools: [references], when: docs}
+    - {kind: pool}
+- name: winnow-sonnet
+  model: claude-opus-5-5
+  passes:
+    - {kind: stored, batch: experiments-1, variant: opus-queue-judged}
+    - {kind: winnow, model: claude-sonnet-5-5, votes: 3, gate: claude-opus-5-5}
+- name: winnow-sonnet-screen
+  model: claude-opus-5-5
+  passes:
+    - {kind: stored, batch: screen-a, variant: opus-queue-judged}
+    - {kind: winnow, model: claude-sonnet-5-5, votes: 3, gate: claude-opus-5-5}
+- name: winnow-pools
+  model: claude-opus-5-5
+  passes:
+    - {kind: stored, batch: fronts-pools, variant: max-recall}
+    - {kind: winnow, model: claude-sonnet-5-5, votes: 3}
+- name: winnow-pools-kinds
+  model: claude-opus-5-5
+  passes:
+    - {kind: stored, batch: fronts-pools, variant: max-recall}
+    - {kind: winnow, model: claude-sonnet-5-5, votes: 1}
+- name: winnow-examples
+  model: claude-opus-5-5
+  passes:
+    - {kind: stored, batch: fronts-pools, variant: max-recall}
+    - {kind: winnow, model: claude-sonnet-5-5, votes: 1, ask: examples}
+- name: winnow-examples-targeted
+  model: claude-opus-5-5
+  passes:
+    - &targeted-pool
+      kind: stored
+      batch: fronts-pools
+      variant: max-recall
+      keys: [advisory-review-fails-gate, annotation-cap-drops-notes, audit-reads-only-first-page, audit-skips-driver-workspace, case-schema-version-not-bumped, case-source-and-key-unpaired, case-source-key-paired-by-care, checkout-failure-not-review-error, ci-config-copied-in-evals, ci-install-ignores-lockfile, ci-review-has-no-prior-round, ci-timeout-exceeds-job-budget, context-prompt-assumes-change, finding-keys-not-unique, growth-empty-for-whole-checkout, identity-token-expires-mid-review, jobs-type-error-message, judge-match-keys-trusted, judge-mismatch-cancels-in-flight-scoring, label-event-cancels-audit, ledgers-are-unlabeled-drafts, path-filter-keeps-source-notes, post-step-comment-stale, push-cancels-open-review, rate-limit-retry-recorded-as-failure, rate-limit-retry-saved-as-failure, replay-heads-not-in-clone, report-crashes-on-empty-store, report-form-defined-twice, results-keyed-by-name-not-config, review-agent-reads-runner-secrets, save-run-not-atomic-transcript-first, score-does-not-wait-out-rate-limit, toolchain-version-repeated, unused-case-fields]
+    - {kind: winnow, model: claude-sonnet-5-5, votes: 1, ask: examples}
+- name: winnow-examples-batched
+  model: claude-opus-5-5
+  passes:
+    - *targeted-pool
+    - {kind: winnow, model: claude-sonnet-5-5, votes: 1, ask: examples, batch: 10}
+- name: opus-delegating
+  model: claude-opus-5-5
+  planner: {cost_usd: 1.55, recall: 0.43, clean_items: null, cases: 10, note: "Opus with Sonnet reader subagents; cheap and precise"}
+  agents:
+    reader:
+      description: Reviews one part of a change in depth and returns every candidate problem in it with file and line evidence.
+      model: claude-sonnet-5-5
+      max_turns: 60
+      tools: [Read, Glob, Grep, Skill, "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)"]
+      prompt: |
+        You review one part of a change for a lead reviewer. The brief names the part: files, hunks or a lead to check. Read every changed line in it and the code around it: the function or block, its callers, and what it calls. List every candidate problem with file and line evidence and why it matters, including ones you are unsure of; the lead reviewer verifies them. Also list what the part should have touched and did not, such as tests, docs or callers. Do not stop after a few. Read files with Read, Glob and Grep. The shell runs only `git diff`, `git log` and `git show`, each on its own as written; a command with `cd`, `&&`, `;`, a pipe or a variable in front is refused. End with the list and nothing else.
+  note: |
+    Split the change into parts of a few files or hunks each, so that every changed hunk is in one part, and give each part to a `reader` subagent with the Agent tool. Run them in parallel. Then verify each candidate they return by reading the code yourself, and write the review from the ones that hold. Report every real problem, at its true severity; an empty review is right for a change with no real problems.

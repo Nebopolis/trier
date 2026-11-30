@@ -1,0 +1,585 @@
+# Round 0 = 84ace82. A dense case: a blind labeler's key, merged with what two reviews of this commit found, disagreements settled.
+- key: unscored-runs-count-as-zero
+  title: The report counts a run with no score as recall 0 or grade 0 instead of as unscored, and reads a stale or missing match as a value
+  kind: defect
+  section: action_item
+  real: true
+  files: [review/src/trier_review/score.py]
+  present: [0]
+  note: _matched and _passed return empty results for a missing score.json, and table() still averages the slot in. A fixed problem reported as open also counts nowhere.
+- key: replay-heads-unreachable
+  title: Replay cases fetch head commits by sha from the local clone, where nothing holds them, so they fail after git gc and on any other clone
+  kind: defect
+  section: action_item
+  real: true
+  files: [review/src/trier_review/cases.py, evals/replays/pr-5-review-ci/case.yaml, evals/replays/pr-6-driver-beta/case.yaml]
+  present: [0]
+  note: The squash-merged PR branches are deleted; only refs/pull/N/head on GitHub holds the commits.
+- key: results-not-keyed-by-variant-definition
+  title: Stored runs are keyed only by variant name, so a changed skill, variant or case silently reuses old results
+  kind: design
+  section: action_item
+  real: true
+  files: [review/src/trier_review/store.py, review/src/trier_review/runner.py, review/variants.yaml]
+  present: [0]
+  note: RunMeta records only head and start time, and done() skips finished slots after a skill edit. This blocks comparing skill changes before CI.
+- key: scores-not-tied-to-ledger
+  title: Scores are never invalidated when the ledger or graders change, and a renamed entry key raises KeyError in the report
+  kind: design
+  section: action_item
+  real: true
+  files: [review/src/trier_review/score.py, review/src/trier_review/cli.py]
+  present: [0]
+  note: score_all skips every slot with score.json; entries[k] raises for a key gone from the ledger.
+- key: review-allows-duplicate-keys
+  title: A review may give two findings the same key, but scoring keys every dict by finding key
+  kind: defect
+  section: action_item
+  real: true
+  files: [review/src/trier_review/findings.py, review/src/trier_review/score.py]
+  present: [0]
+  note: A duplicate collapses the section map, and the judge's two matches for one key overwrite each other.
+- key: spend-policy-untested
+  title: No test covers the policy that keeps local runs off API-key billing and paid overage
+  kind: design
+  section: action_item
+  real: true
+  files: [review/tests/test_runner.py, review/src/trier_review/runner.py, review/src/trier_review/agent.py]
+  present: [0]
+  note: The runner test passes SubscriptionPolicy to a fake review that never calls it.
+- key: ci-ignores-lockfile
+  title: CI installs the package with pip and ignores uv.lock, so CI and local runs can resolve different dependency and Python versions
+  kind: design
+  section: action_item
+  real: true
+  files: [.github/workflows/review.yml, review/pyproject.toml]
+  present: [0]
+  note: The ask is to run the review the same way in CI and locally.
+- key: ci-review-not-a-variant
+  title: CI's model, tools, turns, timeout and ask are written in ci.py, and replay prompts copy the ask by hand, so no local run uses CI's exact request
+  kind: design
+  section: action_item
+  real: true
+  files: [review/src/trier_review/ci.py, review/variants.yaml, evals/replays/pr-5-review-ci/prompt.md]
+  present: [0]
+  note: The replay prompts already differ from ci.py's ask.
+- key: ci-never-passes-prior-round
+  title: Replays feed each round the previous review, but CI reviews every round from scratch
+  kind: design
+  section: action_item
+  real: true
+  files: [review/src/trier_review/ci.py, review/src/trier_review/runner.py]
+  present: [0]
+  note: The replay metrics on round chains describe a pipeline CI does not run.
+- key: python-tests-not-run-in-ci
+  title: CI never runs review/tests, so the tool that drives the CI review is untested in CI
+  kind: design
+  section: action_item
+  real: true
+  files: [.github/workflows/ci.yml, .github/workflows/review.yml]
+  present: [0]
+  note: ci.yml runs only the cargo jobs.
+- key: failed-runs-invisible-in-report
+  title: Failed runs go to failed.json, which nothing reads, so the report scores a variant only on its successful runs
+  kind: design
+  section: action_item
+  real: true
+  files: [review/src/trier_review/store.py, review/src/trier_review/score.py]
+  present: [0]
+  note: A variant that fails half its runs looks the same as a reliable one.
+- key: transcript-appends-across-attempts
+  title: A slot's transcript collects the tool calls of every attempt, with no marker between them
+  kind: defect
+  section: action_item
+  real: true
+  files: [review/src/trier_review/agent.py, review/src/trier_review/store.py]
+  present: [0]
+  note: Rate-limit retries and replaced runs append to the same file.
+- key: report-crashes-with-no-runs
+  title: "`report` raises TypeError when there are no rows to print"
+  kind: defect
+  section: action_item
+  real: true
+  files: [review/src/trier_review/cli.py]
+  present: [0]
+  note: max() over an empty body in the table writer. A first report or a filter that matches nothing meets it. The crash is loud, so a known limit is also acceptable, but the fix is one line in code the change adds.
+- key: ci-output-reshaped-in-jq
+  title: Posting the report and inline comments is still shell and jq in the workflow, on an untyped contract with ci.py
+  kind: design
+  section: action_item
+  real: true
+  files: [.github/workflows/review.yml, review/src/trier_review/ci.py]
+  present: [0]
+  note: Breaks the decided rule that logic goes in tested tools.
+- key: schema-restates-skill-report-form
+  title: The Review schema and renderer restate the skill's item fields and report form, so a skill change to the report shape has no effect
+  kind: design
+  section: action_item
+  real: true
+  files: [review/src/trier_review/findings.py, review/src/trier_review/render.py, skills/trier/SKILL.md]
+  present: [0]
+  note: The two copies already disagree on growth for whole-checkout reviews.
+- key: audit-report-in-jq
+  title: The cargo trier audit summary and annotations are built by about 35 lines of jq in the workflow
+  kind: design
+  section: already_there
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0]
+  note: Unchanged by the PR; breaks the rule against logic in workflow shell or jq.
+- key: overage-detected-after-spend
+  title: The subscription policy stops a run only after at least one request was already served on paid overage
+  kind: defect
+  section: known_limit
+  real: true
+  files: [review/src/trier_review/runner.py]
+  present: [0]
+  note: The CLI reports overage use only in the event after the request; nothing can check before the first request.
+- key: one-failure-cancels-matrix
+  title: One slot's NoReview cancels every in-flight review in the matrix
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/runner.py]
+  present: [0]
+  note: A stated choice, so a broken setup does not burn every run of the matrix.
+- key: auth-check-equates-no-api-key-with-subscription
+  title: check_auth accepts any credential whose apiKeySource is none, which covers more than a claude.ai login
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/runner.py]
+  present: [0]
+  note: Bedrock or Vertex in the environment are not part of the user's setup.
+- key: judge-finding-keys-unchecked
+  title: The judge's finding keys are never checked against the review
+  kind: defect
+  section: action_item
+  real: false
+  files: [review/src/trier_review/score.py]
+  present: [0]
+  note: True, but fine at this size. A key the judge invents makes `report` crash at once, which is loud and quick to fix, and a finding the judge leaves out counts as neither a hit nor noise, which skews no metric. Guarding it would add handling the tool does not need.
+- key: ledger-read-unvalidated
+  title: Ledger section and real are read as written, so a typo silently skews placement and recall
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/cases.py]
+  present: [0]
+  note: The ledgers are a few hand-kept files.
+- key: unused-case-fields
+  title: Several loaded case fields, and case.yaml's schema_version, are never read
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/cases.py]
+  present: [0]
+  note: Trivia.
+- key: examples-filter-dead
+  title: The examples filter in load() and its test check nothing
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/cases.py]
+  present: [0]
+  note: Trivia.
+- key: noise-late-rounded-to-int
+  title: Noise and late are rounded to integers
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/score.py]
+  present: [0]
+  note: Trivia.
+- key: budget-applies-per-pass
+  title: A context variant gets the case's turn and time budget once per pass
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/agent.py]
+  present: [0]
+  note: Cost is measured per variant anyway.
+- key: ci-timeout-inside-job-timeout
+  title: The 40-minute review timeout sits inside a 45-minute job that also builds cargo trier
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/ci.py, .github/workflows/review.yml]
+  present: [0]
+  note: Reviews take a few minutes.
+- key: judge-matches-on-title-only
+  title: The ledger matcher shows the judge only each finding's key, title and paths
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/judge.py]
+  present: [0]
+  note: Trivia.
+- key: error-cases-only-reported
+  title: The review error cases are separate, but every caller only reports them
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/agent.py]
+  present: [0]
+  note: RateLimited is handled on its own; the rest stop the run.
+- key: hand-rolled-diff-parser
+  title: The diff parser misreads an added line starting with "++ " and does not unquote paths
+  kind: suggestion
+  section: known_limit
+  real: false
+  files: [review/src/trier_review/diff.py]
+  present: [0]
+  note: True, and parsing the diff as text is a smell, but an added line that starts with "++ " or a quoted path is rare in this repository, and a missed inline comment stays in the main report. Not worth guards here.
+- key: blocking-git-in-event-loop
+  title: Checkout and plugin copying run git synchronously inside the event loop
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/runner.py]
+  present: [0]
+  note: Runs go one at a time by default.
+- key: test-fakes-unfaithful
+  title: test_score builds cases with values the loader never makes
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/tests/test_score.py]
+  present: [0]
+  note: Trivia.
+- key: workflow-comment-stale
+  title: A workflow comment describes refused inline comments that render.inline now prevents
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [.github/workflows/review.yml]
+  present: [0]
+  note: Trivia.
+- key: judge-rate-limit-not-waited
+  title: "`score` stops at the first rate limit, because only the review runner waits out a reset"
+  kind: defect
+  section: action_item
+  real: true
+  files: [review/src/trier_review/cli.py, review/src/trier_review/runner.py]
+  present: [0]
+  note: Judge calls raise RateLimited and the CLI exits. Raised by both variants.
+- key: git-failure-aborts-matrix
+  title: A failing git command while building a checkout or plugin crashes the run with a traceback and records no failure
+  kind: defect
+  section: action_item
+  real: true
+  files: [review/src/trier_review/runner.py, review/src/trier_review/cases.py]
+  present: [0]
+  note: CalledProcessError is not a ReviewError, so it escapes the chain and the task group. Raised by haiku-queue-verify.
+- key: inline-site-checks-start-line-only
+  title: An inline comment goes only where a site's first line is a changed line, even when its range covers changed lines
+  kind: defect
+  section: known_limit
+  real: true
+  files: [review/src/trier_review/render.py]
+  present: [0]
+  note: The item stays in the main comment.
+- key: case-kind-split-across-fields
+  title: A case's kind is told apart by isinstance checks at each reader, and its key and the score's fields follow that kind only by convention
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/cases.py, review/src/trier_review/score.py]
+  present: [0]
+  note: True, and a smell, since the type allows a replay with graders, but not an issue in one package with one maintainer, where `_case` builds each pair in one place.
+- key: ledger-unverified-ground-truth
+  title: The replay ledgers are drafts, yet scoring treats their labels as known answers
+  kind: design
+  section: action_item
+  real: false
+  files: [evals/replays/pr-5-review-ci/ledger.yaml]
+  present: [0]
+  note: The pull request states this caveat itself, in each ledger's header and in the README's labeling step, so a review should not raise it.
+- key: diff-depends-on-git-config
+  title: The changed-line parse depends on the machine's git diff config
+  kind: defect
+  section: known_limit
+  real: false
+  files: [review/src/trier_review/diff.py]
+  present: [0]
+  note: Trivia.
+- key: scaffold-row-divides-by-zero
+  title: A scaffold case with no graders makes the report divide by zero
+  kind: defect
+  section: known_limit
+  real: false
+  files: [review/src/trier_review/score.py]
+  present: [0]
+  note: Every case has graders.
+- key: rate-limit-leaves-query-open
+  title: A policy exception raised inside the query loop leaves the SDK generator open until garbage collection
+  kind: defect
+  section: known_limit
+  real: false
+  files: [review/src/trier_review/agent.py]
+  present: [0]
+  note: Trivia.
+- key: init-message-keyerror
+  title: The init message's apiKeySource is read with a bare dictionary lookup
+  kind: defect
+  section: known_limit
+  real: false
+  files: [review/src/trier_review/agent.py]
+  present: [0]
+  note: The CLI always sends it.
+- key: comment-html-unescaped
+  title: Model text goes into the comment's raw HTML `<summary>` and `<details>` blocks unescaped, so text in angle brackets disappears
+  kind: defect
+  section: action_item
+  real: true
+  files: [review/src/trier_review/render.py]
+  present: [0]
+  note: render.py:50 puts item.title inside `<details><summary>`, an HTML block where code spans are not parsed, so GitHub strips `<T>`. _block (render.py:64) does the same for already-there and known-limit lines, and _cell (render.py:25-26) escapes only pipes and newlines. Stored reviews have about 15 titles with angle brackets, such as `cargo +<toolchain> install`.
+- key: comment-hides-item-keys
+  title: The comment shows no item's key or rule, so `Depends on` names keys the reader never sees
+  kind: design
+  section: action_item
+  real: true
+  files: [review/src/trier_review/render.py, review/src/trier_review/findings.py]
+  present: [0]
+  note: _detail (render.py:46-58) and the table (render.py:74) number items 1..n and print neither key nor rule, which findings.py:43-48 asks for, yet render.py:48 prints depends_on as keys. Resolved items appear only as a count (render.py:40-42).
+- key: context-prompt-assumes-change
+  title: The context pass asks to map what the change touches and each changed symbol on whole-checkout cases, which have no change
+  kind: defect
+  section: action_item
+  real: true
+  files: [review/src/trier_review/agent.py, review/variants.yaml]
+  present: [0]
+  note: CONTEXT_PROMPT (agent.py:46-50) says "Map what the change touches" and "For each changed symbol", while _scope (agent.py:210-212) gives "the whole checkout" when base is None. function-scope-review, python-service-review and rust-workspace-review have no base, and sonnet-context and haiku-context run this pass on them (agent.py:242-245).
+- key: default-variants-path-editable-only
+  title: The default variants.yaml path is found by walking up from the module file, which works only in an editable install
+  kind: defect
+  section: known_limit
+  real: true
+  files: [review/src/trier_review/cli.py]
+  present: [0]
+  note: True of cli.py:18. The documented local setup (review/README.md) is `uv sync`, an editable install, and CI's `pip install ./review` runs only `ci`, which reads no variants.
+- key: retried-attempt-cost-lost
+  title: The cost of an attempt cut off by a rate limit is not recorded, so the reported cost counts only the last attempt
+  kind: design
+  section: known_limit
+  real: true
+  files: [review/src/trier_review/agent.py, review/src/trier_review/runner.py]
+  present: [0]
+  note: ask (agent.py:171-207) builds Usage only after a ResultMessage, and review (agent.py:240-256) returns usage only on success, so a RateLimited attempt's context and partial review passes are dropped when runner.py:82-87 retries. Rate limits come once per window on a long matrix, so the undercount is small.
+- key: reviewer-reads-outside-checkout
+  title: An eval reviewer can read outside its checkout, including case answers, and change-review allows bare Bash
+  kind: design
+  section: known_limit
+  real: false
+  files: [review/src/trier_review/runner.py, review/src/trier_review/cases.py, evals/change-review/prompt.md]
+  present: [0]
+  note: Read, Glob and Grep are not fenced to the checkout, but a reviewer working on its checkout does not wander into the results store or the trier repository, and bare Bash in change-review is the case's stated allowed_tools. No likely threat.
+- key: overage-policy-misses-allowed-status
+  title: The overage guard acts only on a rejected event, on the claim that a request paid by overage arrives with status allowed
+  kind: defect
+  section: action_item
+  real: false
+  files: [review/src/trier_review/runner.py]
+  present: [0]
+  note: The bundled CLI sets isUsingOverage to status == "rejected" and overageStatus "allowed" or "allowed_warning", so a request paid by overage arrives as exactly the event runner.py:56-58 checks. The run stops at that event, which overage-detected-after-spend covers; the claim that it never stops is wrong.
+- key: case-loader-imports-ci-module
+  title: cases.py imports its default tool list from the CI entry module, and CONTEXT_TOOLS repeats the read tools
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/cases.py, review/src/trier_review/ci.py, review/src/trier_review/agent.py]
+  present: [0]
+  note: True (cases.py:12, ci.py:16-19, agent.py:31), but ci.py owns CI's request and a replay reading it is how replays mirror CI. Inside one package with one maintainer, Proportion says to read the code directly.
+- key: ci-reviewer-cannot-measure-base
+  title: The CI tool list still cannot check out or count the base, so the required growth field is estimated
+  kind: design
+  section: already_there
+  real: true
+  files: [review/src/trier_review/ci.py, review/src/trier_review/findings.py]
+  present: [0]
+  note: CI_TOOLS (ci.py:16-19) is the tool list of .github/scripts/review.py at the base, which pr-5's ledger labels real as reviewer-cannot-measure-base. Review.growth (findings.py:97) asks for lines before and after.
+- key: replay-uses-installed-cargo-trier
+  title: Local replays run whatever `cargo trier` is installed, not one built from the replayed head as CI did
+  kind: design
+  section: known_limit
+  real: true
+  files: [review/src/trier_review/cases.py, evals/replays/pr-6-driver-beta/prompt.md, evals/replays/pr-5-review-ci/prompt.md]
+  present: [0]
+  note: CI builds cargo-trier from the checkout before the review, while _replay (cases.py:176-182) only checks out the head and the replay prompt says only that `cargo trier` is installed. An old head's audit then comes from newer measures than CI showed.
+- key: ci-comment-piles-up
+  title: Each CI review posts a new comment and new inline comments instead of updating the previous ones
+  kind: design
+  section: known_limit
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0]
+  note: The post step (review.yml:121-134) still runs `gh pr comment` and posts each inline comment anew, unchanged from the base. As for pr-5's report-comment-piles-up, only reopen or a re-added label triggers another review.
+- key: rate-limit-wait-unbounded
+  title: The rate-limit wait has no attempt cap and no minimum sleep
+  kind: defect
+  section: known_limit
+  real: true
+  files: [review/src/trier_review/runner.py]
+  present: [0]
+  note: runner.py:82-87 sleeps until the server's reset plus 60 seconds and retries with no cap. A loop needs the CLI to keep reporting a reset already past.
+- key: pr-text-steers-reviewer
+  title: The pull request's text goes unfenced into the CI prompt, and the head's review/ code runs with the identity token
+  kind: design
+  section: known_limit
+  real: false
+  files: [review/src/trier_review/ci.py, .github/workflows/review.yml]
+  present: [0]
+  note: True of ci.py:40-43, but only same-repository pull requests reach review mode and their authors already have push access, so there is no concrete threat. An empty description leaves "Description:" with nothing after it, which is harmless.
+- key: report-columns-copy-row
+  title: cli.COLUMNS is a hand-kept copy of score.Row's fields, joined to them by position, and row metrics pass as dicts
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/cli.py, review/src/trier_review/score.py]
+  present: [0]
+  note: True (cli.py:19 and :68-70, score.py:15-30), but both sit in one package with one maintainer, and a mismatch shows at once in the printed table. Proportion says to hold it by reading the code.
+- key: relation-kinds-in-prompt-and-literal
+  title: The context relation kinds are listed in the Connection Literal and again in CONTEXT_PROMPT
+  kind: suggestion
+  section: known_limit
+  real: false
+  files: [review/src/trier_review/agent.py]
+  present: [0]
+  note: The claimed failure does not happen. The prompt words the kinds in prose (agent.py:50), and the output schema built from Connection (agent.py:146, 243) limits the model to the Literal's values, so a prompt edit cannot make the answer fail to parse.
+- key: results-never-pruned
+  title: Stored results are never pruned and are all reloaded on each report
+  kind: design
+  section: known_limit
+  real: false
+  files: [review/src/trier_review/store.py, review/src/trier_review/score.py]
+  present: [0]
+  note: True of store.py:101-109 and score.py:117-130, but the store holds small JSON files from a few hundred local runs, so reloading them costs nothing a person notices. Trivia.
+- key: section-literal-twice
+  title: The section names are written in findings.py and again in cases.py
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/cases.py, review/src/trier_review/findings.py]
+  present: [0]
+  note: True (cases.py:15 and findings.py:56, 70, 78), but the names are fixed by the ledger files and the output schema in one package with one maintainer. Proportion says to read the values directly.
+- key: unknown-filter-selects-nothing
+  title: An unknown --case or --variant name selects nothing and exits 0
+  kind: suggestion
+  section: known_limit
+  real: false
+  files: [review/src/trier_review/cli.py]
+  present: [0]
+  note: The plan line (cli.py:59, 76) prints "0 review runs", so the typo is visible at once. Trivia.
+- key: changed-lines-fails-after-review
+  title: If changed_lines fails after the paid review, the report is lost
+  kind: defect
+  section: known_limit
+  real: true
+  files: [review/src/trier_review/ci.py, review/src/trier_review/diff.py]
+  present: [0]
+  note: diff.py:38-41 runs git diff with check=True after the review (ci.py:54). The workflow checks out with fetch-depth 0, so the base is there unless git itself fails.
+- key: auth-check-needs-init
+  title: The credential check runs only when an init message arrives
+  kind: defect
+  section: known_limit
+  real: false
+  files: [review/src/trier_review/agent.py]
+  present: [0]
+  note: The CLI sends init before any request, and a query that ends without one has spent nothing and raises NoReview at agent.py:200-201 with no usage recorded. Nothing goes wrong.
+- key: scaffold-cannot-delete
+  title: A scaffold step cannot delete a file
+  kind: suggestion
+  section: known_limit
+  real: false
+  files: [review/src/trier_review/cases.py]
+  present: [0]
+  note: True of copytree with dirs_exist_ok (cases.py:171), but no case needs a deletion. Trivia.
+- key: comment-over-length-limit
+  title: The comment is posted at any length, and GitHub refuses a body over 65,536 characters
+  kind: defect
+  section: known_limit
+  real: true
+  files: [review/src/trier_review/render.py, .github/workflows/review.yml]
+  present: [0]
+  note: Stored reviews of the densest replay, pr-7 itself with 18 action items, hold at most about 23,000 characters of finding text, so a review reaches the limit only on a far denser change.
+- key: no-answer-drops-result-subtype
+  title: A review that ends on an error result fails with "no answer None", without the subtype and turn count the old script printed
+  kind: defect
+  section: known_limit
+  real: true
+  files: [review/src/trier_review/agent.py, review/src/trier_review/ci.py]
+  present: [0]
+  note: ask raises NoReview with "no answer" and result.result (agent.py:200-201), and an error result such as error_max_turns carries no result text, while the base review.py printed the subtype, turns and cost first. The failure stays loud; only its cause is lost, and a normal run ends with a success result.
+- key: scope-line-overrides-case-ask
+  title: Every case with no base gets "Scope the whole checkout", which contradicts function-scope-review's ask to review one function and its callers
+  kind: defect
+  section: action_item
+  real: true
+  files: [review/src/trier_review/agent.py, evals/function-scope-review/prompt.md]
+  present: [0]
+  note: review() appends REVIEW_BLOCK with _scope's "the whole checkout" for any request with no base (agent.py:33-40, 210-212, 253), and function-scope-review asks "review loadConfig and whoever calls it" (prompt.md:8). The case built to test the function scope now tells the reviewer to review the whole checkout. The context pass's wording is context-prompt-assumes-change.
+- key: plan-counts-done-slots
+  title: The dry-run plan counts runs already stored, which run will skip
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/cli.py]
+  present: [0]
+  note: True of _plan (cli.py:53-61), which ignores store.done, but the plan is an upper bound printed before the run, and overstating what a resumed run spends misleads no one into spending more. Trivia.
+- key: plan-counts-judge-calls
+  title: The run plan reports judge calls that run never makes
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/cli.py]
+  present: [0]
+  note: True that judging happens in score, but the plan line (cli.py:57-58) states the subscription use the batch will need, judged runs included. Trivia.
+- key: schema-test-misses-discriminator
+  title: No test checks that output_schema emits no discriminator keyword, the one thing _StrictSchema is for
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/tests/test_findings.py, review/src/trier_review/findings.py]
+  present: [0]
+  note: A request for coverage. If a pydantic upgrade emitted the keyword elsewhere, the CLI would refuse the schema and every review would fail at once, so the failure would not go unnoticed.
+- key: request-repeats-settings
+  title: Request repeats Settings' allowed_tools, max_turns and timeout_s, and callers copy them by position
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/agent.py, review/src/trier_review/cases.py, review/src/trier_review/runner.py, review/src/trier_review/ci.py]
+  present: [0]
+  note: True (agent.py:110-120, cases.py:20-27, runner.py:76-79, ci.py:45), but both types sit in one package with one maintainer and two construction sites, so Proportion says to hold it by reading the code, as for report-columns-copy-row.
+- key: size-crosses-as-text
+  title: ActionItem.size is free text, though the skill defines a fix's size as line ranges for code, tests and docs
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/findings.py, review/src/trier_review/render.py]
+  present: [0]
+  note: At this head SKILL.md asks for the size only as text (SKILL.md:107 gives it as lines removed and added), and findings.py:63 asks for the same, so a free-text size matches the skill. Line ranges by kind came later.
+- key: late-counts-unreal-entries
+  title: late counts matches to ledger entries marked not real, while recall counts only real entries
+  kind: defect
+  section: action_item
+  real: true
+  files: [review/src/trier_review/score.py]
+  present: [0]
+  note: The late sum (score.py:97) counts every found key present at an earlier round and not matched then, with no `real` filter, so a later round's false claim against an unreal entry counts as a real problem found late, and as noise too.
+- key: rate-limit-without-reset-stops-run
+  title: A rejected rate limit with no reset time stops the whole local run, against run's docstring
+  kind: defect
+  section: known_limit
+  real: true
+  files: [review/src/trier_review/runner.py]
+  present: [0]
+  note: _attempt re-raises a RateLimited whose resets_at is None (runner.py:82-84), so the slot is saved as failed and the task group cancels every chain, while run's docstring says it stops at the first failure other than a rate limit (runner.py:119). It needs the CLI to send a rejected limit with no reset time.
+- key: effort-follows-model-equality
+  title: The variant's effort applies to any pass whose model equals variant.model, the context pass included
+  kind: suggestion
+  section: known_limit
+  real: false
+  files: [review/src/trier_review/agent.py]
+  present: [0]
+  note: True of agent.py:222, but no variant sets effort, and a context pass on the review's own model at the variant's effort is a reading of the variant as defensible as the other. Trivia.

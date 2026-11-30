@@ -1,0 +1,89 @@
+# Round 0 = 1b8741a2. Two labelers worked blind to each other; this is their union, with disagreements settled.
+- key: release-list-copied
+  title: The supported releases are written by hand in ci.yml's matrix, the workspace and review job toolchains, and the README besides STABLE and BETA in trier-facts
+  kind: design
+  section: already_there
+  real: true
+  files: [.github/workflows/ci.yml, .github/workflows/review.yml, README.md, crates/trier-facts/src/lib.rs]
+  present: [0]
+  note: The copies predate the change, which keeps them in step. If a release is added to STABLE and not to the matrix, its arms go unbuilt in CI.
+- key: unsupported-release-hint-drops-build-step
+  title: The build script's error for an unsupported toolchain no longer says to build with the toolchain it suggests installing
+  kind: suggestion
+  section: action_item
+  real: true
+  files: [driver/build.rs, crates/trier-facts/src/lib.rs]
+  present: [0]
+  note: The base error ended with "and `cargo +{newest} install`". The head error only says to install the toolchain, so rerunning the same cargo install on the default toolchain fails again.
+- key: toolchain-hint-names-moving-beta-channel
+  title: The toolchain hint names `beta`, but rustup's beta moves to the next release every six weeks while an installed commit's BETA stays fixed
+  kind: suggestion
+  section: action_item
+  real: true
+  files: [crates/trier-facts/src/lib.rs, crates/trier/src/count/facts.rs, driver/build.rs]
+  present: [0]
+  note: After a rollover, rustup's beta fails the build, and the hint does not say that the release in parentheses is now stable.
+- key: beta-switch-off-tokens-differ
+  title: On 1.101 a switch-off records one token for the whole lint path and none for allow/expect, unlike the older releases' arms
+  kind: defect
+  section: known_limit
+  real: true
+  files: [driver/src/compat.rs, driver/src/facts.rs]
+  present: [0]
+  note: Only a proc macro that puts a lint name on a source token with that same text would be misread on beta.
+- key: beta-empty-allow-records-no-switch-off
+  title: On 1.101 an empty `#[allow()]` records no switch-off, while the older releases' arms record one with no lints
+  kind: defect
+  section: known_limit
+  real: true
+  files: [driver/src/compat.rs]
+  present: [0]
+  note: True, and the difference between releases is worth knowing. The fix is not to record the empty attribute on 1.101; it switches nothing off, so the older arms may be the odd ones out.
+- key: beta-arms-pinned-to-one-beta-build
+  title: The 1.101 arms are written against one beta build, so a later beta can break an installed commit with compile errors instead of the build script's message
+  kind: design
+  section: known_limit
+  real: true
+  files: [crates/trier-facts/src/lib.rs, UPDATING.md]
+  present: [0]
+  note: UPDATING.md accepts that a later beta can change the compiler's APIs. Telling builds of one beta apart would need the exact beta recorded.
+- key: beta-ci-breaks-on-api-change
+  title: A required beta CI job fails on every pull request from each rollover until the update lands
+  kind: design
+  section: action_item
+  real: false
+  files: [.github/workflows/ci.yml, UPDATING.md]
+  present: [0]
+  note: The description asks for this, and UPDATING.md documents the failure and its fix.
+- key: build-script-rerun-misses-release-change
+  title: Printing only rerun-if-changed=build.rs could keep a stale release cfg when the release list or toolchain changes
+  kind: defect
+  section: action_item
+  real: false
+  files: [driver/build.rs]
+  present: [0]
+  note: trier-facts is a build dependency, so a change to its lists reruns the build script, and a toolchain change alters every unit's fingerprint.
+- key: facts-crate-words-toolchain-phrase
+  title: trier-facts returns a person-facing phrase instead of typed releases
+  kind: design
+  section: action_item
+  real: false
+  files: [crates/trier-facts/src/lib.rs, driver/build.rs, crates/trier/src/count/facts.rs]
+  present: [0]
+  note: The description asks trier-facts to word the hint, and wording it once at the owner follows the rule that a message is written once by the code that decides.
+- key: compat-holds-switch-off-reader
+  title: compat.rs now holds the whole switch-off reader and imports crate::facts::Token
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [driver/src/compat.rs]
+  present: [0]
+  note: The description asks to move the switch-off reader into compat.rs, and its arms differ because 1.101 parses allow and expect into AttributeKind::LintCheck. A module importing another module's type inside one crate is no layering fault under Proportion.
+- key: updating-mid-cycle-wording
+  title: UPDATING.md's mid-cycle paragraph points at steps worded for release day, and step 7 does not name the toolchain for its baseline
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [UPDATING.md]
+  present: [0]
+  note: UPDATING.md:5 says the steps are written for the day 1.101 becomes stable, and line 17 says steps 4 to 6 fix a mid-cycle break "in the beta's arms", which a maintainer maps to the current beta. Step 7 compares with "the one 1.101 gives". Trivia.

@@ -1,0 +1,21 @@
+[package]
+name = "trier-run"
+description = "Starts programs and runs cargo over a Cargo workspace: a failure to start names its fix, cargo's JSON messages read into findings, and a run's report printed"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+# Lint names, crate names, a fact's position and a path inside a checkout, as the driver's facts write them, and the compiler a `rustc -vV` names.
+trier-facts = { workspace = true }
+# Cargo's JSON messages and a workspace's packages, read as their types in place of a hand parse.
+cargo_metadata = { workspace = true }
+# Findings written through derives, and the jobs and folders read from settings.
+serde = { workspace = true }
+# Cargo's messages read.
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

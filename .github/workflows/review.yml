@@ -1,0 +1,161 @@
+name: Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+
+jobs:
+  decide:
+    runs-on: ubuntu-24.04
+    outputs:
+      mode: ${{ steps.decide.outputs.mode }}
+    steps:
+      - id: decide
+        env:
+          # A label other than trier-review changes nothing. Claude reviews when a pull request opens or leaves draft, and on the trier-review label, not on each push.
+          # A fork's run gets no identity token and a read-only token, so it only audits.
+          MODE: >-
+            ${{ github.event.action == 'labeled' && github.event.label.name != 'trier-review' && 'none'
+            || github.event.pull_request.head.repo.full_name == github.repository
+            && (github.event.action == 'labeled' || (github.event.action != 'synchronize' && !github.event.pull_request.draft))
+            && 'review' || 'audit' }}
+        run: echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+  review:
+    needs: decide
+    if: needs.decide.outputs.mode != 'none'
+    # Each mode has its own group, so a run that only audits never cancels a review.
+    concurrency:
+      group: review-${{ github.event.pull_request.number }}-${{ needs.decide.outputs.mode }}
+      cancel-in-progress: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    env:
+      BASE: origin/${{ github.base_ref }}
+      REVIEW: ${{ needs.decide.outputs.mode == 'review' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - run: rustup toolchain install 1.100 --profile minimal --component rustc-dev,clippy,rustfmt && rustup default 1.100
+      - name: Build cargo trier from this checkout
+        id: build
+        run: |
+          cargo install --locked --path crates/cargo-trier
+          RUSTC_BOOTSTRAP=trier_driver cargo install --locked --path driver
+          # The tool runs only the driver named for its commit and compiler: the release and the first nine characters of the commit hash of `rustc -vV`.
+          release=$(rustc -vV | sed -n 's/^release: //p')
+          hash=$(rustc -vV | sed -n 's/^commit-hash: \(.........\).*/\1/p')
+          cp ~/.cargo/bin/trier-driver ~/.cargo/bin/trier-driver-${{ github.event.pull_request.head.sha }}-$release-$hash
+      - name: cargo trier audit
+        run: |
+          # Writes a report's fault and its findings of the severities given after the title and command to the job summary, and annotates those with a site.
+          report() {
+            local keep
+            keep=$(jq -nc '$ARGS.positional' --args "${@:4}")
+            jq -r --argjson keep "$keep" '
+              def esc: gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A");
+              def prop: esc | gsub(":"; "%3A") | gsub(","; "%2C");
+              .findings[]
+              | select(.site != null and (.severity | IN($keep[])))
+              | "::\(if .severity == "note" then "notice" else .severity end) file=\(.site.path | prop),line=\(.site.line // 1),title=\(.measure // .code // .check | prop)::\(.message + (if .item then ": \(.item)" else "" end) | esc)"
+            ' "$1"
+            # The report keeps one page of findings, and its counts cover the whole run.
+            jq -r --argjson keep "$keep" --arg title "$2" --arg cmd "$3" '
+              # GFM decodes entities only outside code spans, so only the text between them is escaped.
+              def cell:
+                [split("`") | to_entries[] | if .key % 2 == 0 then .value | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") else .value end]
+                | join("`") | gsub("\r"; "") | gsub("\\|"; "\\|") | gsub("\n"; "<br>");
+              [.findings[] | select(.severity | IN($keep[]))] as $shown
+              | .next_from as $next
+              | "### \($title)", "",
+                (if .fault then "No verdict:", "", "```", .fault, "```", "", (if .fix then "Fix: \(.fix)", "" else empty end) else empty end),
+                (if ($shown | length) > 0 then
+                  "| Severity | Place | Check | Message |", "|---|---|---|---|",
+                  ($shown[]
+                    | [.severity,
+                       (if .site then .site.path + (if .site.line then ":\(.site.line)" else "" end) else "" end),
+                       (.measure // .code // .check),
+                       (.message + (if .item then ": \(.item)" else "" end) + (if .fix then "\nFix: \(.fix)" else "" end))]
+                    | "| \(map(cell) | join(" | ")) |"),
+                  ""
+                elif .fault then empty
+                else "No \($keep | join(" or ")) findings.", "" end),
+                (([$keep[] as $s | .[$s + "s"] // 0] | add) - ($shown | length)
+                  | select(. > 0)
+                  | "\(.) more \($keep | join(" and ")) findings lie past this page. Run `\($cmd) --from \($next)` to list them.", "")
+            ' "$1" >> "$GITHUB_STEP_SUMMARY"
+          }
+          status=0
+          cargo trier audit > "$RUNNER_TEMP/audit.json" || status=$?
+          report "$RUNNER_TEMP/audit.json" "Whole-repository audit: errors and warnings" "cargo trier audit" error warning
+          # Notes are counted sites across the whole repository, so only those in files this pull request changes are shown.
+          paths=()
+          while IFS= read -r file; do paths+=(--path "$file"); done \
+            < <(git diff --name-only --diff-filter=d "$BASE...HEAD" -- '*.rs' '*Cargo.toml')
+          if [ ${#paths[@]} -gt 0 ]; then
+            cargo trier audit "${paths[@]}" > "$RUNNER_TEMP/changed.json" || true
+            report "$RUNNER_TEMP/changed.json" "Changed-files audit: notes" "cargo trier audit ${paths[*]}" note
+          fi
+          exit "$status"
+      - name: Fetch the identity token for Anthropic
+        if: "!cancelled() && steps.build.outcome == 'success' && env.REVIEW == 'true'"
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const file = `${process.env.RUNNER_TEMP}/anthropic-identity-token`;
+            require('fs').writeFileSync(file, await core.getIDToken('https://api.anthropic.com'));
+            core.exportVariable('ANTHROPIC_IDENTITY_TOKEN_FILE', file);
+      - name: Install ripgrep for the review's references tool
+        if: "!cancelled() && steps.build.outcome == 'success' && env.REVIEW == 'true'"
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ripgrep
+      - name: Fetch the earlier review's report
+        if: "!cancelled() && steps.build.outcome == 'success' && env.REVIEW == 'true'"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # The bot's comments, newest first. The review step reads the file and picks the one it can read, and gets no token.
+          # A failed lookup is a first review, not a failed job.
+          set -o pipefail
+          if gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            | jq '[.[][] | select(.user.login == "github-actions[bot]") | {body}] | reverse' > "$RUNNER_TEMP/prior-comments.json"; then
+            echo "PRIOR_REPORT=$RUNNER_TEMP/prior-comments.json" >> "$GITHUB_ENV"
+          fi
+      - name: Review with trier
+        id: review
+        if: "!cancelled() && steps.build.outcome == 'success' && env.REVIEW == 'true'"
+        env:
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet uv==0.13.7
+          UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/review-env" \
+            "$RUNNER_TEMP/venv/bin/uv" run --locked --project review trier-review ci "$RUNNER_TEMP/review.json"
+      - name: Post the review
+        if: "!cancelled() && steps.review.outcome == 'success'"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          jq -r .report "$RUNNER_TEMP/review.json" | gh pr comment "$PR" --body-file -
+          # render.inline posts only lines the diff changes. A comment GitHub refuses becomes a warning here.
+          jq -c '.comments[]' "$RUNNER_TEMP/review.json" | while IFS= read -r comment; do
+            jq --arg sha "$HEAD_SHA" '{body, path, line, commit_id: $sha, side: "RIGHT"}' <<<"$comment" \
+              | gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/comments" --input - > /dev/null \
+              || jq -r '"::warning file=\(.path),line=\(.line)::no inline comment posted for this action item"' <<<"$comment"
+          done

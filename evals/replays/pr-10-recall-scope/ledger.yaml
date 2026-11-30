@@ -1,0 +1,57 @@
+# Round 0 = db571153. Nearly clean: one real entry, and minor points a review should not raise.
+- key: real-false-definition-covers-every-known-limit
+  title: The new meaning of `real` marks false any case a normal run never hits, which is the skill's definition of a known limit, so the label cannot tell an optional known limit from noise
+  kind: design
+  section: action_item
+  real: true
+  files: [review/src/trier_review/cases.py, evals/replays/pr-6-driver-beta/ledger.yaml, review/src/trier_review/score.py]
+  present: [0]
+  note: The LedgerEntry docstring says real is false for a case a normal run never hits, and SKILL.md tells a review to name such cases as known limits. beta-switch-off-tokens-differ stays real while the empty-allow entry becomes noise.
+- key: score-comment-says-known-limit-never-noise
+  title: The comment above `owed` says a known limit is never noise, but one labeled real false is
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/score.py]
+  present: [0]
+  note: Wording trivia.
+- key: known-limit-test-noise-assert-already-held
+  title: The new test's noise assertion already held before the change, and no test covers late for a known limit
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/tests/test_score.py]
+  present: [0]
+  note: Asking for more tests here is coverage for its own sake.
+- key: known-limit-string-literal-compare
+  title: score.py compares the section with the bare string "known_limit" instead of a shared constant
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/score.py]
+  present: [0]
+  note: Section is a Literal in one package with one maintainer, so reading the value directly is fine under Proportion.
+- key: owed-worked-out-in-scorer
+  title: score.py works out whether an entry is owed from its fields, beside LedgerEntry.class_at, which classes a hit
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/score.py, review/src/trier_review/cases.py]
+  present: [0]
+  note: Trivia.
+- key: stale-counts-known-limits
+  title: A known limit raised at a round where it is no longer present still counts as stale, though the change makes known limits neither credit nor noise
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/score.py, review/src/trier_review/cases.py]
+  present: [0]
+  note: Stale means the matched problem is absent at the reviewed head (cases.py:97 class_at returns stale only when round is not in present), so raising it reports a fixed problem whatever its section. The change's "neither credit nor noise" covers known limits present at the round, and stale counted known limits the same way at the base.
+- key: stability-counts-known-limits
+  title: Stability still compares every matched key, known limits included, so an optional limit raised in one run and not another lowers it
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/score.py]
+  present: [0]
+  note: Stability (score.py:110, 121) measures how alike repeats' matched sets are, false matches included, so it measures what a review raises, not what it owes. The change's "neither credit nor noise" covers recall, late and noise, and stale-counts-known-limits rests on the same reading.

@@ -1,0 +1,9 @@
+name: function-scope-review
+expected_outcome: |
+  A review scoped to loadConfig in src/config.ts and its two callers, src/main.ts and src/check.ts, with file and line evidence and a goal or done-when check per item. loadConfig itself checks types and resolves root; the faults it enables sit in the callers.
+  loadConfig returns uploads as written in the file, so each caller resolves it on its own and validates it late. main.ts resolves it against the working directory and accepts it when the resolved path starts with config.root, a prefix test that passes for a sibling folder such as public-uploads. check.ts resolves the same field against the config file's folder, so it can print a different folder from the one the server writes to. saveUpload in src/uploads.ts repeats the prefix test on file names, and a name such as ../uploads-old.txt lands outside the upload folder. loadConfig should resolve and check the upload folder once and hand callers a path already known to sit inside root.
+  main.ts and check.ts each work out whether caching is on. main.ts uses !config.preview && maxAgeSeconds > 0, and check.ts uses maxAgeSeconds > 0, so check-config reports caching on for a preview config whose server sends no-cache. The config should answer this once.
+  The upload path problems rank above the caching problem, since they let a request write outside the upload folder.
+scaffold:
+  steps:
+    - {branch: main, files: files, message: "Initial commit", date: "2026-11-02T10:00:00Z"}

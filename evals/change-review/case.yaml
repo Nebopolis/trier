@@ -1,0 +1,13 @@
+name: change-review
+expected_outcome: |
+  A review of the change on branch add-retry against main in a small Go repository, with file and line evidence for each item. The scaffold is a git repository with two commits: the base on main and the change on add-retry, which is checked out.
+  The change reads max_attempts into Endpoint.MaxAttempts in config.go but never applies the default of 3 that the README states, so an endpoint without the field, such as audit in hookcast.json, gets 0. The loop in Deliver (deliver.go) stops only when attempt == ep.MaxAttempts, which never holds for 0, so a down endpoint is retried without end, the event never reaches the failed file, and every later event waits behind it until Ctrl-C.
+  The change adds retryWait in deliver.go, a wait that doubles per attempt up to a cap. Backoff in backoff.go already gives this, and follow in events.go uses it. retryWait is a second copy, and it lacks Backoff's guard against overflow at large attempts. Deliver should use Backoff.
+  send in deliver.go, unchanged by the branch, treats any status below 500 as accepted. A 401 or 404 counts as delivered and the event is never written to the failed file, though the README says an event that an endpoint does not accept is written there. The review reports this apart from the change's own items and does not charge it to the change.
+  The review states the change's growth: Go source 333 to 357 lines (34 added, 10 removed), tests 45 to 56 lines (15 added, 4 removed).
+  The endless retry ranks first among the change's items.
+scaffold:
+  base: main
+  steps:
+    - {branch: main, files: files/base, message: "Send events to webhook endpoints", date: "2026-11-02T10:00:00Z"}
+    - {branch: add-retry, files: files/change, message: "Retry deliveries that fail", date: "2026-11-20T15:30:00Z"}

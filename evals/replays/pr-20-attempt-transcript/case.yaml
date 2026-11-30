@@ -1,0 +1,16 @@
+name: pr-20-attempt-transcript
+expected_outcome: |
+  A clean pull request: each attempt writes its transcript in its own work folder, and the store moves it into the slot with the run, or beside the failure as failed-transcript.jsonl, so an attempt that dies leaves the slot as it was. Every ReviewError an attempt raises, a rate limit included, records the failure with its transcript. A correct review reports no action items and no known limits of weight. It raises nothing else.
+replay:
+  pull: 20
+  title: Keep an attempt's transcript in its work folder until the store takes it with the run or the failure
+  body: |-
+    ## Summary
+    An attempt wrote its transcript straight into the results slot while it ran, but its run was saved only at the end. An attempt that died partway, such as one stopped by hand, left its transcript beside an earlier attempt's run, so candidate scoring and read coverage read the wrong run.
+
+    ## Changes
+    - Write each attempt's transcript in its work folder. The store moves it into the slot in the same step that saves the run, or beside the failure as failed-transcript.jsonl.
+    - An attempt that dies leaves the slot as it was.
+  base: 567e074035b2d34143ab21b76e4bd3f1725d2abc
+  heads:
+    - 491b9c38102f57bcb695935a8f638c3391ee24c5

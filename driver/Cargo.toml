@@ -1,0 +1,66 @@
+# The driver builds against the compiler's internals, so it is a workspace of its own: a release that breaks it stops only the count.
+[workspace]
+resolver = "3"
+
+# Each dependency's version, once; Cargo shares a list only within one workspace, so the driver's workspace lists its own.
+[workspace.dependencies]
+trier-facts = { path = "../crates/trier-facts" }
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+rustc_version = "0.4"
+
+[package]
+name = "trier-driver"
+description = "trier's rustc driver: compiles a member crate as rustc does and writes the facts the count's measures read in a folder beside each compile's metadata, named for the driver's build"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+repository = "https://github.com/Nebopolis/trier"
+
+[dependencies]
+# The facts the driver writes, in their form.
+trier-facts = { workspace = true }
+# The nearest clippy.toml's lists read straight into their type.
+serde = { workspace = true }
+# The nearest clippy.toml read as TOML.
+toml = { workspace = true }
+
+[build-dependencies]
+# The releases the driver builds on.
+trier-facts = { workspace = true }
+# The toolchain's version, read from `rustc -vV` and parsed as semver.
+rustc_version = { workspace = true }
+
+[package.metadata.rust-analyzer]
+rustc_private = true
+
+# The levels of ../crates/trier/templates/workspace-lints.toml, which a test of the audit holds equal.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+unreachable_pub = "deny"
+unnameable_types = "deny"
+unfulfilled_lint_expectations = "deny"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unwrap_in_result = "deny"
+map_err_ignore = "deny"
+let_underscore_must_use = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+partial_pub_fields = "deny"
+pub_use = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+disallowed_macros = "deny"
+
+[lints]
+workspace = true

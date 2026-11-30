@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  workspace:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: rustup toolchain install 1.100 --profile minimal --component clippy,rustfmt && rustup default 1.100
+      - run: cargo fmt --all --check
+      - run: cargo fmt --check --manifest-path driver/Cargo.toml
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+
+  python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet uv==0.13.7
+          "$RUNNER_TEMP/venv/bin/uv" run --locked --project review pytest -q review/tests
+
+  driver:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ["1.98", "1.99", "1.100", beta]
+    env:
+      RUSTC_BOOTSTRAP: trier_driver
+      RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+    defaults:
+      run:
+        working-directory: driver
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: rustup toolchain install ${{ matrix.rust }} --profile minimal --component rustc-dev,clippy,rustfmt
+      # The test counts the fixture with the driver it built, which checks the fixture's counts.
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets -- -D warnings

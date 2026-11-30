@@ -1,0 +1,6 @@
+{
+  "endpoints": [
+    {"name": "billing", "url": "https://billing.example.com/hooks", "secret": "b1ll1ng-key", "timeout_seconds": 5, "max_attempts": 5},
+    {"name": "audit", "url": "https://audit.example.com/ingest", "secret": "aud1t-key"}
+  ]
+}

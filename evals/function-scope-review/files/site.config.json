@@ -1,0 +1,11 @@
+{
+  "port": 8080,
+  "root": "./public",
+  "uploads": "./public/uploads",
+  "maxUploadBytes": 5000000,
+  "preview": false,
+  "cache": {
+    "maxAgeSeconds": 3600,
+    "immutablePrefixes": ["/assets/"]
+  }
+}

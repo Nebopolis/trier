@@ -1,0 +1,17 @@
+[package]
+name = "fixture-a"
+description = "The fixture's crate of enums, traits, raw forms and sites"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Macros from outside the checkout.
+fixture-outside = { path = "../../fixture-outside" }
+
+[features]
+extra = []
+
+[lints]
+workspace = true

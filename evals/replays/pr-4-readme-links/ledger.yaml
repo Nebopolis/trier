@@ -1,0 +1,33 @@
+# Round 0 = b0bcb01f. A clean case: every entry is a minor point a review should not raise.
+- key: readme-quote-copies-sample-report
+  title: The README quotes item 4 of the Rust sample report word for word, so the copy goes stale if that report is regenerated
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [README.md]
+  present: [0]
+  note: The quote and its line references match the sample report at the head. A quoted sample in a README is a normal snapshot.
+- key: cargo-trier-section-lost-usage-pointer
+  title: The cargo trier section explains how to install the tool but links nowhere for its commands or output
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [README.md]
+  present: [0]
+  note: Dropping the link to the cargo trier reference is the PR's stated intent, since the skill reads it.
+- key: rust-guidance-unlinked
+  title: The README mentions extra guidance for Rust without linking to it
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [README.md]
+  present: [0]
+  note: Dropping the link matches the PR's stated intent, and the sentence is still true.
+- key: updating-md-unlinked
+  title: After the change no file links to UPDATING.md
+  kind: suggestion
+  section: known_limit
+  real: false
+  files: [README.md, UPDATING.md]
+  present: [0]
+  note: True at b0bcb01f (git grep finds no reference to UPDATING.md), but dropping the link is the PR's stated intent, and maintainers of the driver find the file in the repository root.

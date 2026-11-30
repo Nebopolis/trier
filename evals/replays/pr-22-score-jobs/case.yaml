@@ -1,0 +1,16 @@
+name: pr-22-score-jobs
+expected_outcome: |
+  A clean pull request: `trier-review score --jobs N` judges up to N runs at once under a semaphore, through the same stop-on-first-ReviewError helper the runner now calls, and `--jobs` below 1 is rejected when the arguments are parsed. A correct review reports no action items. It may name as known limits that a judge commit from before this change rejects `--jobs` above 1 with a usage error, as the description says, and that a failure other than a ReviewError while scoring now ends in a traceback instead of the "stopped:" line. It raises nothing else.
+replay:
+  pull: 22
+  title: Judge up to --jobs runs at a time when scoring a batch
+  body: |-
+    ## Summary
+    Scoring a batch judged one run at a time, so a full batch of 126 runs took about 25 minutes. `trier-review score --jobs N` now judges up to N runs at once, as `run --jobs` already does for reviews.
+
+    ## Changes
+    - `score_all` judges each unscored run as its own task under a semaphore. A judge failure stops the rest, as in the runner.
+    - `score` takes `--jobs`, default 1. It passes the flag to the judge commit's harness only when it is above 1, because a judge from before this change does not accept it and still scores one run at a time.
+  base: 73097baf85c748e9949992dc0c5b320b4ce79044
+  heads:
+    - 832bdac43424eb8061ce5b0501bd94e38e56fe89

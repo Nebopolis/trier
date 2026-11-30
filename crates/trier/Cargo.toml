@@ -1,0 +1,29 @@
+[package]
+name = "trier"
+description = "The audit of a Cargo repository: each lint site under the template's lint levels and disallowed lists or the repository's own, and each measure's sites and count per crate, from the facts of a rustc driver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+# The facts the rustc driver writes for each compile, read back as their types.
+trier-facts = { workspace = true }
+# Every start of a program, the cargo runs and their findings and faults.
+trier-run = { workspace = true }
+# The artifacts cargo builds and a workspace's packages, read as their types in place of a hand parse.
+cargo_metadata = { workspace = true }
+# The names of the measures and the kinds of code lines, from a derive.
+clap = { workspace = true }
+# The checks and the counts written through derives.
+serde = { workspace = true }
+# The compiler cache cargo's config names, read as JSON.
+serde_json = { workspace = true }
+# The driver's binary hashed, so cargo reruns it when it changes and its facts name it.
+sha2 = { workspace = true }
+# Each member's manifest read with its comments and spans, for its lint levels and the manifest measures.
+toml_edit = { workspace = true }
+
+[lints]
+workspace = true

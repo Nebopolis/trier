@@ -1,0 +1,19 @@
+name: pr-6-driver-beta
+expected_outcome: |
+  A review of pull request #6, which makes Rust beta a supported release of trier's driver with arms of its own in compat.rs, and keeps the supported releases in one place in trier-facts. The ledger lists the problems present at its head.
+replay:
+  pull: 6
+  title: Build the driver on beta as a supported release
+  body: |-
+    ## Summary
+    The driver now builds on Rust beta with arms of its own, so CI checks beta like any supported release instead of letting it fail. It supports the last three stable releases and the current beta.
+
+    ## Changes
+    - Add 1.101 arms in `driver/src/compat.rs` for beta's compiler changes: `rustc_driver::run_compiler` renamed to `compiler_entrypoint`, `allow`/`expect` now parsed into `AttributeKind::LintCheck`, and `ty::GenericArgsRef` removed.
+    - Move the switch-off reader into `compat.rs`, handing `walk.rs` each lint as a `LintName`.
+    - Keep the supported releases in one place in `trier-facts`, which also words the toolchain hint, so the build script and the fix messages name only installable toolchains.
+    - Remove `TRIER_DRIVER_ARMS`, which existed only to try beta on older arms, and run beta as a required CI job.
+    - Rewrite UPDATING.md for the six-week cycle, and update the README's release line.
+  base: 8c9c4125111c5a7938d388f9e2fb6e511481973c
+  heads:
+    - 1b8741a2639357655a1800bb7fcb0241f6909caf

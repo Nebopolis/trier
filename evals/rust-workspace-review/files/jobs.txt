@@ -1,0 +1,7 @@
+# queue written by the scheduler
+id=101 branch=release/2.4 priority=high worker=ci-03 started=1732190400 finished=1732190713 exit=0
+id=102 branch=feature/login-retry
+id=103 branch=release/2.5 priority=urgent worker=ci-01 started=1732191002
+id=104 branch=fix/flaky-upload priority=low worker=ci-02 started=1732189800 finished=1732190100 exit=101
+id=105 branch=release-tooling/bump-script priority=normal
+id=106 branch=main priority=high

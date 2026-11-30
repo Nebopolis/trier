@@ -1,0 +1,56 @@
+# Root clippy.toml. Put it at the workspace root.
+#
+# Clippy reads the first clippy.toml it finds, starting in the crate's own folder and walking up.
+# Files do not merge. A crate that may do what the rest may not (the I/O crate, the edge crate)
+# gets its own clippy.toml: a copy of this file less the named block it may use.
+#
+# Each reason names the one place that may do the thing.
+# PLACEHOLDER: replace <io-crate> and <edge-crate> with your crates' names, and add your own entries.
+# allow-invalid = true keeps an entry quiet in members that do not depend on its crate.
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-dbg-in-tests = true
+
+disallowed-methods = [
+    # Block: readers. Only <io-crate> reads or writes outside the process. Its own clippy.toml leaves this block out.
+    { path = "std::fs::read", reason = "the disk is read only through <io-crate>, into a typed value" },
+    { path = "std::fs::read_to_string", reason = "the disk is read only through <io-crate>, into a typed value" },
+    { path = "std::fs::write", reason = "a file is written only through <io-crate>" },
+    { path = "std::io::stdin", reason = "standard input is read only through <io-crate>, into a typed value" },
+    { path = "std::env::var", reason = "the environment is read once, at startup, into the config type" },
+    { path = "std::env::vars", reason = "the environment is read once, at startup, into the config type" },
+    { path = "std::process::Command::spawn", reason = "a program runs only through <io-crate>" },
+
+    # Block: decoders. Only <edge-crate> turns bytes into values. Its own clippy.toml leaves this block out.
+    { path = "std::string::String::from_utf8", reason = "an input becomes text only in its type's read at the edge" },
+    { path = "std::string::String::from_utf8_lossy", reason = "an input becomes text only in its type's read at the edge" },
+    { path = "std::str::from_utf8", reason = "an input becomes text only in its type's read at the edge" },
+    { path = "serde_json::from_str", reason = "JSON is decoded only at the process edge, into its type", allow-invalid = true },
+    { path = "serde_json::from_slice", reason = "JSON is decoded only at the process edge, into its type", allow-invalid = true },
+    { path = "serde_json::from_value", reason = "JSON is decoded only at the process edge, into its type", allow-invalid = true },
+    { path = "toml::from_str", reason = "TOML is decoded only at the process edge, into its type", allow-invalid = true },
+
+    # Block: everywhere. No crate calls these. Output stays bounded.
+    { path = "std::process::Command::output", reason = "a program's output is captured only with a bound, through <io-crate>" },
+    { path = "std::process::Child::wait_with_output", reason = "a program's output is captured only with a bound, through <io-crate>" },
+    { path = "std::boxed::Box::leak", reason = "an input is borrowed for its read only" },
+
+    # Block: constructors. A stopgap while a constructor must be public across a crate line.
+    # Move the code so privacy holds the rule, then delete the entry.
+    # { path = "<your_crate>::Thing::new_unchecked", reason = "a Thing is made only by <module>'s parse", allow-invalid = true },
+]
+
+disallowed-types = [
+    # Block: dynamic values. No crate holds an input whole and untyped. Raise to forbid everywhere.
+    { path = "serde_json::Value", reason = "read JSON straight into its type at the edge", allow-invalid = true },
+    { path = "serde_json::value::RawValue", reason = "read JSON straight into its type at the edge", allow-invalid = true },
+    { path = "toml::Value", reason = "read TOML straight into its type at the edge", allow-invalid = true },
+    { path = "toml::Table", reason = "read TOML straight into its type at the edge", allow-invalid = true },
+]
+
+disallowed-macros = [
+    # Block: dynamic values. A macro that builds one, which the type list cannot see inside.
+    { path = "serde_json::json", reason = "build a typed value and serialize it", allow-invalid = true },
+]

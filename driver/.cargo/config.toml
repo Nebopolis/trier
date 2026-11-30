@@ -1,0 +1,3 @@
+# The driver alone may use the compiler's internals on a stable toolchain.
+[env]
+RUSTC_BOOTSTRAP = "trier_driver"

@@ -1,0 +1,2 @@
+disallowed-methods = [{ path = "std::fs::read_to_string", reason = "a fixture's entry" }]
+disallowed-macros = [{ path = "std::format", reason = "a fixture's entry" }]

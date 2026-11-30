@@ -1,0 +1,29 @@
+# crates/trier/templates/clippy.toml, less its readers and decoders blocks: trier reads the disk, runs programs and decodes their output itself.
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-dbg-in-tests = true
+
+disallowed-methods = [
+    # Block: everywhere. No crate calls these. Output stays bounded.
+    { path = "std::process::Command::output", reason = "a program's output is captured only with a bound, through the runs of run" },
+    { path = "std::process::Child::wait_with_output", reason = "a program's output is captured only with a bound, through the runs of run" },
+    { path = "std::boxed::Box::leak", reason = "an input is borrowed for its read only" },
+    { path = "std::process::Command::new", reason = "the tool starts a program only through run::command" },
+    { path = "cargo_metadata::MetadataCommand::exec", reason = "cargo metadata runs only as run::metadata, through run::command" },
+    { path = "cargo_metadata::MetadataCommand::cargo_command", reason = "cargo metadata runs only as run::metadata, through run::command" },
+]
+
+disallowed-types = [
+    # Block: dynamic values. No crate holds an input whole and untyped.
+    { path = "serde_json::Value", reason = "read JSON straight into its type at the edge", allow-invalid = true },
+    { path = "serde_json::value::RawValue", reason = "read JSON straight into its type at the edge", allow-invalid = true },
+    { path = "toml::Value", reason = "read TOML straight into its type at the edge", allow-invalid = true },
+    { path = "toml::Table", reason = "read TOML straight into its type at the edge", allow-invalid = true },
+]
+
+disallowed-macros = [
+    # Block: dynamic values. A macro that builds one, which the type list cannot see inside.
+    { path = "serde_json::json", reason = "build a typed value and serialize it", allow-invalid = true },
+]

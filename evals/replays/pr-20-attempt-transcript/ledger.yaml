@@ -1,0 +1,97 @@
+# Round 0 = 491b9c38, the final head, after the commit that answered CI's review of 8f13e9c7. Clean: no real entry, only plausible wrong claims and trivia.
+- key: rate-limit-without-reset-not-recorded
+  title: A rate limit with no reset time re-raises before the failure is saved, so the slot looks as if it never ran
+  kind: defect
+  section: action_item
+  real: false
+  files: [review/src/trier_review/runner.py]
+  present: [0]
+  note: once() catches every ReviewError, RateLimited included, and saves the failure with its transcript before it re-raises (runner.py:98-100). The except RateLimited clause was CI's item on the first commit and is gone at this head.
+- key: save-failure-optional-transcript
+  title: save_failure keeps an optional transcript and a None branch only tests use
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/store.py, review/tests/test_score.py]
+  present: [0]
+  note: save_failure takes a required transcript (store.py:122-126), and the tests pass a missing path, which _take records as an empty transcript. CI's second item on the first commit, fixed at this head.
+- key: take-copies-through-memory
+  title: _take reads the whole transcript into memory and writes a temp file, where one rename on the same filesystem would do
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/store.py]
+  present: [0]
+  note: A transcript holds one line per tool call (agent.py ask), so it is kilobytes. The copy also writes an empty transcript when the attempt wrote none (store.py:111-115), which a rename cannot. Trivia.
+- key: take-and-run-not-one-step
+  title: save_run moves the transcript and then writes run.json, two renames, so a crash between them leaves the new transcript beside the old run
+  kind: defect
+  section: known_limit
+  real: false
+  files: [review/src/trier_review/store.py]
+  present: [0]
+  note: True of store.py:102-107, but the window is one small JSON write after the transcript's rename, against the base's window of the whole review. No normal run hits it. Trivia.
+- key: killed-attempt-leaves-no-record
+  title: An attempt that dies with an error other than a ReviewError, or is cancelled, leaves no failed.json
+  kind: defect
+  section: action_item
+  real: false
+  files: [review/src/trier_review/runner.py]
+  present: [0]
+  note: The description asks for this ("An attempt that dies leaves the slot as it was"). The finally at runner.py:101-102 removes the work folder, and the new test checks the slot keeps its earlier run and transcript.
+- key: rate-limit-wait-shows-failed
+  title: An attempt that hits a rate limit with a reset now saves failed.json while the runner waits, a behavior the description does not name
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/runner.py, review/src/trier_review/store.py]
+  present: [0]
+  note: The attempt did fail, so the record is true, and the next save_run removes failed.json and failed-transcript.jsonl (store.py:108-109). The second commit's subject names the change.
+- key: failed-transcript-never-read
+  title: failed-transcript.jsonl is written but nothing in the package reads it
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/store.py]
+  present: [0]
+  note: The description asks for it, and it is for a person looking into a failure. Scoring and coverage read transcript.jsonl, which stays the run's own.
+- key: test-checks-three-outcomes-at-once
+  title: One test runs a success, a crash and a failure in sequence instead of one test per case
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/tests/test_runner.py]
+  present: [0]
+  note: The behavior under test is what each later attempt leaves beside the first run, so the sequence is the case. The test reaches the runner only through run().
+- key: test-expects-exception-group
+  title: The test asserts an ExceptionGroup, an implementation detail of the TaskGroup
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/tests/test_runner.py]
+  present: [0]
+  note: An error other than a ReviewError leaves run() as an ExceptionGroup at the base too. The test checks what is left in the slot, not the exception's text.
+- key: work-cleanup-ignores-errors
+  title: shutil.rmtree(work, ignore_errors=True) hides a failure to remove the work folder
+  kind: suggestion
+  section: already_there
+  real: false
+  files: [review/src/trier_review/runner.py]
+  present: [0]
+  note: The base removed the work folder the same way. A folder left behind wastes disk and changes no result.
+- key: failed-replacement-keeps-stale-run
+  title: When the attempt that replaces a run made by other inputs fails, the old run stays in the slot, failures() skips it, and scoring reads it
+  kind: defect
+  section: already_there
+  real: false
+  files: [review/src/trier_review/runner.py, review/src/trier_review/store.py]
+  present: [0]
+  note: The base wrote failed.json beside the old run the same way (base store.py:121-123) and failures() skipped a slot with a run (base store.py:156-158). Only a rerun of a batch whose inputs changed reaches the replace path. Trivia.
+- key: failed-transcript-removal-untested
+  title: No test checks that a later successful run deletes failed-transcript.jsonl
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/tests/test_runner.py, review/src/trier_review/store.py]
+  present: [0]
+  note: store.py:108-109 removes it beside failed.json in one loop, and nothing reads the file (failed-transcript-never-read). A stale copy changes no result. Coverage for its own sake.

@@ -1,0 +1,14 @@
+{
+  "items": [
+    {"sku": "BOLT-M6", "name": "Hex bolt M6x20", "quantity": 1240, "reorder_level": 500, "reorder_quantity": 2000},
+    {"sku": "NUT-M6", "name": "Hex nut M6", "quantity": 3100, "reorder_level": 1000, "reorder_quantity": 4000},
+    {"sku": "WASH-M6", "name": "Flat washer M6", "quantity": 860, "reorder_level": 400, "reorder_quantity": 2000},
+    {"sku": "BRKT-L40", "name": "Angle bracket 40mm", "quantity": 75, "reorder_level": 100, "reorder_quantity": 300},
+    {"sku": "HINGE-80", "name": "Butt hinge 80mm", "quantity": 210, "reorder_level": 50, "reorder_quantity": 200}
+  ],
+  "inspections": [
+    {"sku": "BOLT-M6", "inspector": "dana", "passed": true},
+    {"sku": "NUT-M6", "inspector": "dana", "passed": true},
+    {"sku": "BRKT-L40", "inspector": "lee", "passed": false}
+  ]
+}

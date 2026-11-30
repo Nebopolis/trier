@@ -1,0 +1,13 @@
+{
+  "name": "trier",
+  "owner": {
+    "name": "Nebopolis"
+  },
+  "plugins": [
+    {
+      "name": "trier",
+      "source": "./",
+      "description": "Reviews codebases and pull requests for runtime defects and structural design issues, producing ranked action items with file and line references and verification checks."
+    }
+  ]
+}

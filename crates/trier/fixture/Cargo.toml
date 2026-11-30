@@ -1,0 +1,16 @@
+# The count's fixture: known sites of each measure, which every count checks first.
+[workspace]
+resolver = "3"
+members = ["fixture-a", "fixture-b"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+needless_return = { level = "allow", priority = 1 }

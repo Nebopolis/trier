@@ -1,0 +1,22 @@
+[project]
+name = "inventory"
+version = "1.4.0"
+description = "Stock levels, order processing and restocking for the warehouse"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+inventory = "inventory.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["inventory*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

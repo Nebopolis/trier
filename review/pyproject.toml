@@ -1,0 +1,24 @@
+[project]
+name = "trier-review"
+version = "0.1.0"
+description = "Evaluation harness and CI runner for trier code and pull request reviews."
+requires-python = ">=3.12"
+dependencies = [
+    "claude-agent-sdk==0.2.188",
+    "lizard>=1.26.1",
+    "pydantic>=2",
+    "pyyaml",
+]
+
+[project.scripts]
+trier-review = "trier_review.cli:main"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/trier_review"]

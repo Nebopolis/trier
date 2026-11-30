@@ -1,0 +1,9 @@
+{
+  "name": "trier",
+  "description": "Reviews codebases and pull requests for runtime defects and structural design issues, producing ranked action items with file and line references and verification checks.",
+  "version": "0.1.0",
+  "homepage": "https://github.com/Nebopolis/trier",
+  "repository": "https://github.com/Nebopolis/trier",
+  "license": "MIT OR Apache-2.0",
+  "keywords": ["code-review", "static-analysis", "design", "rust"]
+}

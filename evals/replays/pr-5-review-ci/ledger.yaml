@@ -1,0 +1,281 @@
+# Rounds: 0 = 485d0096, 1 = 19d96ed9, 2 = ceba7aa0. Two labelers worked blind to each other; this is their union, with disagreements settled.
+- key: concurrency-cancels-review
+  title: The workflow-level concurrency group lets unrelated events cancel a running review
+  kind: defect
+  section: action_item
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0]
+  note: A labeled or synchronize run joins the one group and cancels the review, then does not review itself. Round 1 moved concurrency to the job, one group per mode.
+- key: fork-pr-fails-review
+  title: A pull request from a fork fails the job, because it gets no identity token and a read-only token
+  kind: defect
+  section: known_limit
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0]
+  note: The repository is private with one maintainer, so a fork's pull request is rare, and the failure is a loud red check. Round 1 folded the head repository check into the mode decision.
+- key: audit-page-dropped-silently
+  title: Audit findings past the report's first page are dropped with no word that they exist
+  kind: defect
+  section: action_item
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0]
+  note: Round 0's jq reads only .findings and ignores left_out and next_from. Round 1 added a summary line with the count left out.
+- key: paging-hint-wrong-command
+  title: The summary line says to run `cargo trier audit` to list every finding, but that prints one page and drops the changed-files audit's --path arguments
+  kind: defect
+  section: action_item
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [1]
+  note: The report keeps 64 findings per page, and the next page needs --from. Round 2 prints the actual command with `--from $next`.
+- key: audit-findings-hidden-by-annotation-limits
+  title: Site-less findings and findings past GitHub's annotation limits are never shown, and the left-out count misses them
+  kind: defect
+  section: action_item
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0, 1]
+  note: Round 2 writes every finding on the page to the job summary as a table.
+- key: driver-workspace-not-audited
+  title: Both audits cover only the root workspace, so changes under driver/ pass an audit that never read them
+  kind: defect
+  section: action_item
+  real: true
+  files: [.github/workflows/review.yml, Cargo.toml]
+  present: [0, 1, 2]
+  note: The root Cargo.toml excludes driver, and driver paths passed as --path produce no sites. Round 2's summary calls it a whole-repository audit.
+- key: review-cannot-read-the-ask
+  title: The review prompt gives no pull request title or description, so the reviewer cannot check the change against its ask
+  kind: defect
+  section: action_item
+  real: true
+  files: [.github/scripts/review.py]
+  present: [0, 1, 2]
+  note: The skill's first step for a change is to read the ask. The prompt gives only the base ref, and no allowed tool can fetch the PR text.
+- key: workflow-logic-in-shell-and-jq
+  title: The workflow holds untested logic in shell and jq, such as rendering the audit report and posting the review, that belongs in a tested tool
+  kind: design
+  section: action_item
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: About 20 lines of jq at round 0, about 50 at round 2 that rebuild each finding's wording and paging arithmetic already in cargo trier's report, plus the jq and gh posting loop.
+- key: toolchain-release-copied
+  title: The newest Rust release is written by hand in review.yml as well as ci.yml and the release list
+  kind: design
+  section: action_item
+  real: true
+  files: [.github/workflows/review.yml, .github/workflows/ci.yml, UPDATING.md]
+  present: [0, 1, 2]
+  note: The change adds the review.yml copy and an UPDATING.md step to keep it in step.
+- key: reviewer-cannot-measure-base
+  title: The reviewer's allowed tools cannot check out or count the base, so it cannot measure growth on both sides
+  kind: design
+  section: action_item
+  real: true
+  files: [.github/scripts/review.py]
+  present: [0, 1, 2]
+  note: The skill asks for source and test lines before and after, counted the same way.
+- key: checkout-persists-token
+  title: The description says only the post step holds the GitHub token, but checkout persists it for every later step, the review included
+  kind: design
+  section: action_item
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: Checkout does not set persist-credentials false. Behavior differs from the stated design; the threat is small, since only same-repository PRs are reviewed.
+- key: gate-and-review-in-one-job
+  title: The audit gate and the Claude review share one job, which forces the mode machinery of a decide job, per-mode concurrency groups and a REVIEW flag
+  kind: design
+  section: action_item
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: Round 1's machinery guards a risk the shared job created. A separate audit job would need no modes, at the cost of building cargo trier twice.
+- key: rebuild-every-run
+  title: Each run builds cargo-trier and the driver from scratch with no cache
+  kind: suggestion
+  section: action_item
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: Two cargo install builds on every push and label event, and ci.yml builds the same crates again.
+- key: report-comment-piles-up
+  title: Each review posts a new comment and new inline comments instead of updating the last ones
+  kind: design
+  section: known_limit
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: Only reopen or a re-added label triggers another review.
+- key: changed-audit-fault-hidden
+  title: The changed-files audit runs with || true and its fault is never shown, so no verdict looks like no notes
+  kind: defect
+  section: known_limit
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0, 1]
+  note: Round 2's summary prints a report's fault. Low impact, since the whole-repository audit before it already fails on no verdict.
+- key: report-order-doc-mismatch
+  title: cargo-trier.md says findings list errors first then by file and line, but the code orders by full severity then site
+  kind: design
+  section: already_there
+  real: true
+  files: [skills/trier/references/cargo-trier.md, crates/trier-run/src/report.rs]
+  present: [0, 1, 2]
+  note: Round 2's paging relies on the order the code uses.
+- key: jq-error-masks-audit-status
+  title: An unreadable audit report makes jq fail the step before the audit's own status
+  kind: defect
+  section: known_limit
+  real: false
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: jq exits 0 on empty input, and cargo trier prints a report even with no verdict.
+- key: base-ref-missing-after-checkout
+  title: origin/<base_ref> does not exist after checking out the head SHA
+  kind: defect
+  section: action_item
+  real: false
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: Checkout with fetch-depth 0 fetches every branch into refs/remotes/origin.
+- key: pipe-escape-is-noop
+  title: The table cell escaping gsub("\\|"; "\\|") is a no-op
+  kind: defect
+  section: action_item
+  real: false
+  files: [.github/workflows/review.yml]
+  present: [2]
+  note: The pattern is a regex for a literal pipe and the replacement is backslash and pipe, so it escapes as GFM tables require.
+- key: audit-mode-holds-write-permissions
+  title: Audit-only runs should drop pull-requests write and id-token write
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: Fork runs get a read-only token and no identity token anyway, and a same-repository author already has write access.
+- key: label-skip-masks-failed-audit
+  title: Adding an unrelated label creates a skipped review check that can replace a failed audit's check on the same head
+  kind: defect
+  section: known_limit
+  real: false
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: Matters only when the review check is required, which this repository does not set. Raised by baseline runs.
+- key: audit-annotations-truncated
+  title: The changed-files audit always annotates the workspace notes on Cargo.toml and clippy.toml, whether or not the change touched them
+  kind: defect
+  section: action_item
+  real: false
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: Two extra notices on a run; trivia. Raised by baseline runs.
+- key: action-items-written-twice
+  title: The model writes each action item twice, once in the report and once as an inline comment
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [.github/scripts/review.py]
+  present: [0, 1, 2]
+  note: The inline comment is a one-sentence pointer by design. Raised by baseline runs.
+- key: review-exits-zero-without-result
+  title: review.py exits 0 without writing review.json when the SDK stream ends with no ResultMessage
+  kind: defect
+  section: known_limit
+  real: true
+  files: [.github/scripts/review.py]
+  present: [0]
+  note: At 485d0096 review.py:57-65 writes the file and returns only inside the ResultMessage branch, so a stream with none falls through to exit 0 and the post step fails on the missing file. A normal run ends with a ResultMessage or raises. Round 1 (19d96ed9 review.py:62-63) exits with "the review gave no result".
+- key: max-turns-cuts-review
+  title: max_turns=80 can end a large review before it returns a report
+  kind: defect
+  section: known_limit
+  real: true
+  files: [.github/scripts/review.py]
+  present: [0, 1, 2]
+  note: review.py:52 sets max_turns=80, and a run that hits it exits non-zero with its subtype, so the failure is loud. Stored single-pass baseline reviews of these replays use 13 to 27 turns, the dense pr-7 case included, so a normal run does not come near the cap.
+- key: identity-token-fetched-once
+  title: The OIDC identity token is fetched once, before a review that may run up to 45 minutes
+  kind: defect
+  section: known_limit
+  real: false
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: review.yml:60-67 (round 0) writes the token file once. The claim rests on an unchecked guess that the SDK exchanges the token again late in the run, and nothing in the change shows it does.
+- key: audit-item-shown-twice
+  title: The audit annotations and summary table show a counted site's item twice, because its message already holds it
+  kind: defect
+  section: action_item
+  real: true
+  files: [.github/workflows/review.yml, crates/trier/src/count/measures.rs, crates/trier/src/report.rs]
+  present: [0, 1, 2]
+  note: Sited::finding (measures.rs:217-219) makes the message the Detail's Display text, which for Detail::Item is just the item, and Kind::Counted (report.rs:25-30) flattens the untagged Detail so the JSON also carries `item`. The jq at review.yml:45 (round 0) and review.yml:61 and :79 (round 2) appends the item again after a colon, so such a note reads `foo::Bar` twice.
+- key: pr-code-runs-with-identity-token
+  title: The pull request's own code and text run in the job that can mint an Anthropic token and write PR comments
+  kind: design
+  section: known_limit
+  real: false
+  files: [.github/workflows/review.yml, .github/scripts/review.py]
+  present: [0, 1, 2]
+  note: Only same-repository pull requests reach review mode, and their authors already have write access and control the workflow, while fork runs get no identity token. No concrete, likely threat, as for audit-mode-holds-write-permissions.
+- key: report-over-comment-limit
+  title: A report longer than GitHub's 65,536-character comment limit fails the post step before any inline comment is posted
+  kind: defect
+  section: known_limit
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: True of `gh pr comment` at review.yml:87 (round 0). Stored reviews of the densest replay hold at most about 23,000 characters of finding text, so a review reaches the limit only on a far denser change.
+- key: reopen-starts-review
+  title: Reopening a pull request starts a Claude review, which the description does not list
+  kind: suggestion
+  section: known_limit
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: True (round 0 review.yml:24 and round 2 review.yml:17-21 pick review for any non-synchronize event), and `reopened` is listed on purpose in the triggers at review.yml:5. Worth naming as a finding, not something to fix.
+- key: warning-path-unescaped
+  title: The fallback warning puts the model's path into a workflow command without escaping it
+  kind: defect
+  section: known_limit
+  real: false
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: True of review.yml:92 (round 0) and :133 (round 2), but the path is a repository file path from the review, which never holds a comma, colon, newline or `::`. Trivia.
+- key: changed-files-audit-runs-twice
+  title: The audit step runs cargo trier audit a second time with --path for the notes
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: True (review.yml:49 and :56 at round 0, :90 and :97 at round 2), but the second run reuses the first's build, since cargo's fingerprint skips crates that did not change (cargo-trier.md:31). The claimed doubled cost does not happen.
+- key: inline-comment-failure-reads-as-refusal
+  title: Any failed inline comment post becomes the same warning as a line outside the diff, and the post step passes
+  kind: defect
+  section: known_limit
+  real: true
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: The `gh api ... || jq ... ::warning` at review.yml:89-93 (round 0) and :130-134 (round 2) turns a rate limit, 5xx or token failure into "no inline comment posted for this action item", with git's reason dropped. The report comment still holds every item, and only an API failure on that call hits it. The `|| true` half is changed-audit-fault-hidden.
+- key: review-runs-after-token-failure
+  title: The review step runs even when the identity-token step failed
+  kind: defect
+  section: action_item
+  real: false
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: True, since the review step's `!cancelled()` condition (review.yml:70 at round 0, :111 at round 2) does not require the token step's success. But the token step's own failure already marks the job red with its error first, and the review then fails too, so nothing is lost or misreported. Trivia.
+- key: quoted-changed-paths
+  title: A changed path that git quotes passes to the notes audit as quoted text and matches nothing
+  kind: defect
+  section: known_limit
+  real: false
+  files: [.github/workflows/review.yml]
+  present: [0, 1, 2]
+  note: True that `git diff --name-only` (review.yml:54 at round 0) quotes a path with non-ASCII or special characters, but it reads only `*.rs` and `*Cargo.toml` paths, which in this repository never hold such characters. Trivia.

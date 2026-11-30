@@ -1,0 +1,11 @@
+name: python-service-review
+expected_outcome: |
+  A ranked list of action items for the inventory package, each with file and line evidence and a goal or done-when check. It finds four problems.
+  InventoryService.ship in inventory/service.py decides to backorder by testing whether "insufficient stock" appears in the text of a StoreError. Store.take should raise a distinct error type, or the store should answer the question, so that rewording the message changes nothing.
+  InventoryService keeps held stock in an LRUCache capped at 256 entries, and available() and hold() read it as the full record of holds. Once a batch holds more than 256 SKUs, an evicted hold counts as free stock, so a line is held that the stock cannot cover.
+  A SKU with no inspection is shippable in InventoryService.can_ship (missing reads as passed) but shows as QC FAIL in the stock command in inventory/cli.py (missing reads as failed). With the bundled data, HINGE-80 shows FAIL yet ships. "Not inspected" should be its own state that one owner answers.
+  test_restocker_orders_low_items in tests/test_service.py starts the thread and waits with time.sleep(0.2). It should call Restocker.check_once directly or drive time without sleeping.
+  The holds cache and the inspection mismatch, which a normal run hits, rank above the sleeping test.
+scaffold:
+  steps:
+    - {branch: main, files: files, message: "Initial commit", date: "2026-11-02T10:00:00Z"}

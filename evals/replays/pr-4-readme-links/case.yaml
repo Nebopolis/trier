@@ -1,0 +1,16 @@
+name: pr-4-readme-links
+expected_outcome: |
+  A clean pull request: README link edits with nothing worth changing. The right review reports no action items. The ledger lists only minor points a reviewer is likely to raise, each marked not real.
+replay:
+  pull: 4
+  title: Link the README to the sample reports, and drop links meant for maintainers and the skill
+  body: |-
+    ## Summary
+    The README links only to what a person deciding whether to use trier would open: the rules, the sample reports and the licenses.
+
+    ## Changes
+    - Replace the made-up example item with an item quoted from the Rust workspace sample report, linked to the full report, and link the other three sample reports.
+    - Drop the links to the Rust guide, the cargo trier reference and UPDATING.md. The skill reads the first two, and UPDATING.md is for maintainers of the driver.
+  base: 2d6a1595bf0aae51989063250854235934ceb8fb
+  heads:
+    - b0bcb01fe89eebc4b51922e4dd2bec0973c65056

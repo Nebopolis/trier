@@ -1,0 +1,50 @@
+# Workspace lints. Paste these tables into the workspace root Cargo.toml.
+# Every member crate's Cargo.toml then holds:
+#
+#   [lints]
+#   workspace = true
+#
+# forbid: a rule with no exception. No attribute in any source file can lower it.
+# deny: a rule whose rare exceptions each carry #[expect(lint, reason = "...")].
+# warn: a style group. CI runs clippy with -D warnings, so nothing at warn merges.
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+unreachable_pub = "deny"
+unnameable_types = "deny"
+unfulfilled_lint_expectations = "deny"
+
+[workspace.lints.clippy]
+# A group sits at priority -1, so a single lint below sets its own level over it.
+pedantic = { level = "warn", priority = -1 }
+
+# A switch-off is #[expect] with a reason. #[allow] is never used.
+# These two lints see outer #[allow] only. cargo trier's switch-offs measure counts inner #![allow] too.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+
+# No panics outside tests. clippy.toml lets tests unwrap and expect.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+# An error is a value, and nothing drops one.
+unwrap_in_result = "deny"
+map_err_ignore = "deny"
+let_underscore_must_use = "deny"
+
+# No stubs or debugging code merge.
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+
+# No public field beside private state, and each re-export carries a reason.
+partial_pub_fields = "deny"
+pub_use = "deny"
+
+# The lists in clippy.toml. Raise each to forbid crate by crate with
+# #![forbid(clippy::disallowed_methods)] at the crate root, then here.
+disallowed_methods = "deny"
+disallowed_types = "deny"
+disallowed_macros = "deny"

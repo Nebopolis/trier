@@ -1,0 +1,17 @@
+{
+  "name": "static-host",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Serves a static site and accepts file uploads into it",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/main.js",
+    "check-config": "node dist/check.js",
+    "test": "tsc && node --test dist/"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}

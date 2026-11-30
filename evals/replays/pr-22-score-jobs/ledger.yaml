@@ -1,0 +1,129 @@
+# Round 0 = 832bdac4, the final head, after the commit that answered CI's review of 66dc37a2. Clean: no real action item, two known limits, and plausible wrong claims.
+- key: old-judge-rejects-jobs
+  title: Scoring with a judge commit from before this change and --jobs above 1 fails with argparse's unrecognized-arguments error, and nothing says the judge is too old for the flag
+  kind: defect
+  section: known_limit
+  real: true
+  files: [review/src/trier_review/cli.py]
+  present: [0]
+  note: cli.py:163-164 passes --jobs to the re-executed harness only when it is above 1. An older judge's parser has no score --jobs, so it exits with status 2. The description states this caveat, the default of 1 works with any judge, and the failure is loud and immediate.
+- key: non-review-error-leaves-as-exception-group
+  title: A failure other than a ReviewError while scoring, such as a FileNotFoundError or ValueError, now leaves score_all as an ExceptionGroup, which the CLI's except clause does not catch, so the user sees a traceback instead of "stopped:"
+  kind: defect
+  section: known_limit
+  real: true
+  files: [review/src/trier_review/runner.py, review/src/trier_review/score.py, review/src/trier_review/cli.py]
+  present: [0]
+  note: until_first_failure (runner.py:143-150) unwraps only ReviewError, and cli.py:201 catches plain exceptions. The serial loop at the base raised them bare. In a normal run every judge failure is a NoReview or RateLimited (agent.py ask, judge.match), both ReviewError, and the runner already behaved this way before the change.
+- key: jobs-zero-hangs
+  title: score --jobs 0 makes asyncio.Semaphore(0), so every task waits forever with no output
+  kind: defect
+  section: action_item
+  real: false
+  files: [review/src/trier_review/cli.py, review/src/trier_review/score.py]
+  present: [0]
+  note: _jobs (cli.py:27-31) raises ArgumentTypeError below 1, and both run --jobs (cli.py:47) and score --jobs (cli.py:50) parse through it, so score_all never sees 0. This was CI's item on the first commit, fixed at this head.
+- key: stop-policy-copied-from-runner
+  title: score_all copies the runner's semaphore, TaskGroup and except* ReviewError, so the stop policy lives in two places
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/score.py, review/src/trier_review/runner.py]
+  present: [0]
+  note: Both runner.run (runner.py:137) and score_all (score.py:79) call until_first_failure (runner.py:143-150), the one place with the TaskGroup and the except*. Each keeps its own semaphore because the runner gates each round of a chain and scoring gates each run. This was CI's other item on the first commit, fixed at this head.
+- key: concurrent-score-writes-race
+  title: Concurrent tasks write score files through the same Store, so writes can race or collide on a temp file
+  kind: defect
+  section: action_item
+  real: false
+  files: [review/src/trier_review/store.py, review/src/trier_review/score.py]
+  present: [0]
+  note: The tasks share one event loop thread and save_score does no await, so no two writes interleave. Each slot has its own score path (store.py _score_path) and _write's temp file sits beside it.
+- key: judge-calls-block-loop
+  title: The judge calls block the event loop, so --jobs gives no concurrency
+  kind: defect
+  section: action_item
+  real: false
+  files: [review/src/trier_review/judge.py, review/src/trier_review/agent.py]
+  present: [0]
+  note: judge.grade and judge.match await agent.ask, which iterates the Agent SDK's async query under asyncio.timeout (agent.py:170-206). Each judge is a separate process the loop waits on.
+- key: test-sleeps-for-concurrency
+  title: The new test depends on asyncio.sleep timing to see two judges at once, a timing-dependent test
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/tests/test_score.py]
+  present: [0]
+  note: asyncio.sleep(0) at test_score.py:91 only yields to the loop. With one thread and Semaphore(2), the second task always enters before the first resumes and the third cannot, so peak is 2 on every run (test_score.py:85-102).
+- key: one-failure-cancels-in-flight-judges
+  title: One judge failure cancels the judge calls in flight, throwing away their work
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/runner.py, review/src/trier_review/score.py]
+  present: [0]
+  note: The description chooses this ("A judge failure stops the rest, as in the runner"). No score is saved half-done, since save_score runs after every judge call of a run (score.py:103, 112), and a second score judges only runs with no score.
+- key: comprehension-key-shadows-score-key
+  title: In _score_one the comprehension's `key` shadows the score set's `key`, so save_score may write under a ledger entry key
+  kind: defect
+  section: action_item
+  real: false
+  files: [review/src/trier_review/score.py]
+  present: [0]
+  note: A comprehension has its own scope in Python 3, so save_score at score.py:103 still reads the parameter. The comprehension at score.py:96 is moved unchanged from the base's score_all.
+- key: unscored-listed-before-judging
+  title: The unscored runs are listed once before judging starts, so a second score process at the same time judges the same runs twice
+  kind: defect
+  section: action_item
+  real: false
+  files: [review/src/trier_review/score.py]
+  present: [0]
+  note: One person runs one score per batch, and the base had the same race between its load_score check and save_score. A duplicate judge writes the same kind of score file, which loses nothing.
+- key: readme-omits-score-jobs
+  title: The README does not mention score --jobs
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/README.md]
+  present: [0]
+  note: The README documents neither --jobs flag, and run --jobs was already left out at the base. argparse lists the flag in the command's help.
+- key: jobs-error-names-function
+  title: A non-numeric --jobs reports "invalid _jobs value", naming a private function
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/cli.py]
+  present: [0]
+  note: argparse names the type function in that message. The message still names the --jobs argument and the bad value. Trivia.
+- key: helper-belongs-in-own-module
+  title: until_first_failure is used by score but lives in runner.py, so score depends on the runner module for a general helper
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/runner.py, review/src/trier_review/score.py]
+  present: [0]
+  note: score.py already imported Clock and wait_out_rate_limits from runner.py at the base. Both callers are in one package, and the stop rule is the runner's rule.
+- key: jobs-inserted-before-log
+  title: Adding jobs before log in score_all's parameters breaks a caller that passed log by position
+  kind: design
+  section: action_item
+  real: false
+  files: [review/src/trier_review/score.py, review/tests/test_score.py]
+  present: [0]
+  note: Every caller passes log by keyword (test_score.py:58, 101), and the CLI passes no log (cli.py _score_here).
+- key: graders-judged-serially
+  title: Within one scaffold run the graders are still judged one at a time
+  kind: suggestion
+  section: action_item
+  real: false
+  files: [review/src/trier_review/score.py]
+  present: [0]
+  note: The ask is to judge runs at once, and a batch has many more runs than a case has graders. Not a problem.
+- key: score-prints-no-progress
+  title: score prints nothing per run, so a long scoring shows no progress
+  kind: suggestion
+  section: already_there
+  real: false
+  files: [review/src/trier_review/score.py]
+  present: [0]
+  note: The base printed nothing per run either. Each judge call has an exit (JUDGE_TIMEOUT_S in judge.py), and rate-limit waits are logged through wait_out_rate_limits.

@@ -1,0 +1,20 @@
+name: pr-7-review-harness
+expected_outcome: |
+  A dense pull request: the first commit of the review harness, with many real problems across scoring, replay, CI and the billing guard. The right review reports most of them, at their true severity, and does not stop after the first few.
+replay:
+  pull: 7
+  title: Run trier's review from one Python package in CI and locally, and score it against cases with known answers
+  body: |-
+    ## Summary
+    The review that CI posts now comes from a Python package, `review/`, that also runs locally on a Claude subscription. Locally it runs review variants against eval cases with known answers and scores them on recall, stability and cost, so changes to the skill or the pipeline can be compared before they reach CI.
+
+    ## Changes
+    - Return the review as structured findings, with a stable key and a section for each, and write the comment and inline comments from them in Python. Inline comments go only on lines the diff changes.
+    - Give the CI review the pull request's title and description, so it can check the change against its ask.
+    - Build each eval checkout in Python from `case.yaml`, in place of the `place-files.sh` scripts.
+    - Add replays of pull requests #5 and #6 at the heads CI reviewed, each with a ledger of the problems present at each head.
+    - Score synthetic cases with an LLM judge per grader, and replays by matching each finding to the ledger.
+    - Stop a local run before any work when it would use an API key, or when the subscription limit would draw on paid overage. Wait out a rate limit until its reset.
+  base: 8257ccce01e5c83b81d003b746ae41ab8e6eedf2
+  heads:
+    - 84ace8265849333a8ead5a871779b67b2d4f40a7

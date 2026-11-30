@@ -1,0 +1,19 @@
+[package]
+name = "cargo-trier"
+description = "Audit Cargo workspaces, summarize structural metrics per crate, and report git change sizes."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+# The audit, the counts and the table.
+trier = { workspace = true }
+# The report, its printing and the runs' faults.
+trier-run = { workspace = true }
+# The command line read into its commands.
+clap = { workspace = true }
+
+[lints]
+workspace = true

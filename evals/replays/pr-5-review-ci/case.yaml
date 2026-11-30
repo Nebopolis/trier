@@ -1,0 +1,20 @@
+name: pr-5-review-ci
+expected_outcome: |
+  A review of pull request #5, which adds a GitHub workflow that audits each pull request with cargo trier and has Claude review it with the trier skill through the Agent SDK. Each round is the head CI reviewed. The ledger lists the problems present at each head.
+replay:
+  pull: 5
+  title: Review each pull request with cargo trier and with Claude running the trier skill
+  body: |-
+    ## Summary
+    Each pull request is now reviewed by trier itself. `cargo trier audit`, built from the pull request's own checkout, gates every push. Claude, through the Claude Agent SDK and with the pull request's own copy of the trier skill reviews the change when the pull request opens or becomes ready, and again when someone adds the `trier-review` label.
+
+    ## Changes
+    - Add `.github/workflows/review.yml`. It builds `cargo-trier` and its driver, fails on audit errors anywhere, and annotates the diff with the audit's notes on changed files.
+    - Add `.github/scripts/review.py`, which runs the review on the Agent SDK with Opus, authenticated by workload identity federation, limited to reading tools, git and `cargo trier`, and returns the report and its inline comments as JSON. The Agent SDK is used because the subscription API credit covers it and not Claude Code.
+    - Post the report as one comment and each action item as an inline comment in a separate step, so only that step holds the GitHub token.
+    - List both workflows' toolchain lines in UPDATING.md, so a new stable release updates them.
+  base: ee4fd69b87cc6bf59ebd929afa745c4d9a67e9fd
+  heads:
+    - 485d0096d0615df5ee101b599c34cb10e25d4b10
+    - 19d96ed94aa7a7b88db985f83eb8b3472667b09c
+    - ceba7aa0badde4b4af99ed6b93a272be81f5ff2f
