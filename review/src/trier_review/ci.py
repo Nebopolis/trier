@@ -65,11 +65,15 @@ def prior_review(path: str | None) -> render.Prior | None:
 
 
 def main(out: Path) -> None:
-    """Review the pull request named by BASE, PR_NUMBER, PR_TITLE and PR_BODY, and write the result to `out`."""
+    """Review the pull request named by BASE, PR_NUMBER, PR_TITLE and PR_BODY in the current checkout, and write the result to `out`.
+
+    TRIER_REPO names the trier checkout whose variants and guidance the review uses, by default the current one.
+    """
     repo = Path.cwd()
+    trier = Path(os.environ.get("TRIER_REPO", repo)).expanduser()
     base = os.environ["BASE"]
     pull = PullRequest(int(os.environ["PR_NUMBER"]), os.environ["PR_TITLE"], os.environ["PR_BODY"])
-    variant = ci_variant(repo)
+    variant = ci_variant(trier)
     head = os.environ.get("HEAD_SHA")
     prior = prior_review(os.environ.get("PRIOR_REPORT"))
     request = Request(
@@ -78,10 +82,11 @@ def main(out: Path) -> None:
     with tempfile.TemporaryDirectory() as work:
         work = Path(work)
         try:
-            run = asyncio.run(pipeline.review(request, variant, CiPolicy(), work, work / "transcript.jsonl", repo))
+            run = asyncio.run(pipeline.review(request, variant, CiPolicy(), work, work / "transcript.jsonl", trier))
         except agent.ReviewError as error:
             sys.exit(f"the review gave no report: {error}")
     cost = sum(u.cost_usd for u in run.usage)
     print(f"{sum(u.turns for u in run.usage)} turns, ${cost:.2f}", file=sys.stderr)
     comments = [dataclasses.asdict(c) for c in render.inline(run.review, diff.changed_lines(repo, base))]
-    out.write_text(json.dumps({"report": render.comment(run.review, run.failures, run.plan, head), "comments": comments}))
+    report = render.comment(run.review, run.failures, run.plan, head)
+    out.write_text(json.dumps({"report": report, "comments": comments, "action_items": len(render.action_items(run.review))}))
