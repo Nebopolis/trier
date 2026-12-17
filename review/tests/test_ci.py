@@ -10,8 +10,11 @@ from trier_review.agent import Failures, Usage
 from trier_review.pipeline import Candidates
 
 
-def _run_ci(tmp_path, monkeypatch, prior_report=None):
-    """Run ci.main with ask faked, the planner failing; returns the written output, the labels, the prompts and the repo."""
+def _run_ci(tmp_path, monkeypatch, prior_report=None, reviewed=None):
+    """Run ci.main with ask faked, the planner failing; returns the written output, the labels, the prompts and the repo.
+
+    Given `reviewed`, the review runs in that folder and reads trier's files from the repo through TRIER_REPO.
+    """
     repo = tmp_path / "repo"
     (repo / "review").mkdir(parents=True)
     shutil.copy(Path(__file__).parents[1] / "variants.yaml", repo / "review" / "variants.yaml")
@@ -37,7 +40,12 @@ def _run_ci(tmp_path, monkeypatch, prior_report=None):
     monkeypatch.setattr(agent, "ask", fake_ask)
     monkeypatch.setattr(pipeline, "git_diff", lambda *args: "")
     monkeypatch.setattr(diff, "changed_lines", lambda checkout, base: diff.parse("+++ b/a.py\n@@ -0,0 +1 @@\n+x\n"))
-    monkeypatch.chdir(repo)
+    if reviewed is None:
+        monkeypatch.chdir(repo)
+    else:
+        reviewed.mkdir()
+        monkeypatch.chdir(reviewed)
+        monkeypatch.setenv("TRIER_REPO", str(repo))
     for name, value in {"BASE": "base", "PR_NUMBER": "7", "PR_TITLE": "t", "PR_BODY": "b", "HEAD_SHA": "newhead"}.items():
         monkeypatch.setenv(name, value)
     if prior_report is not None:
@@ -53,6 +61,7 @@ def test_ci_runs_the_ci_variant_through_the_pipeline_and_writes_the_merged_revie
     written, labels, prompts, repo = _run_ci(tmp_path, monkeypatch)
     assert "Title of found" in written["report"]
     assert [c["path"] for c in written["comments"]] == ["a.py"]
+    assert written["action_items"] == 1
     assert sorted(label for label in labels if label.startswith("find-")) == [f"find-{n}" for n in range(1, 6)]
     assert "winnow" in labels and labels.count("merge") == 1
     focuses = pipeline.load_focuses(repo)
@@ -61,6 +70,11 @@ def test_ci_runs_the_ci_variant_through_the_pipeline_and_writes_the_merged_revie
     assert pipeline.load_filter(repo) in prompts["winnow"]
     carried = render.read_report(written["report"])
     assert (carried.head, carried.review) == ("newhead", review(item("found")))
+
+
+def test_trier_repo_lets_the_review_run_in_another_checkout(tmp_path, monkeypatch):
+    written, _, _, _ = _run_ci(tmp_path, monkeypatch, reviewed=tmp_path / "other")
+    assert "Title of found" in written["report"]
 
 
 def _comments(path, *bodies):

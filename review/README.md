@@ -25,7 +25,7 @@ Pass `--variant` when starting a batch. Omitting `--variant` selects every entry
 - `score --batch ID [--judge REV] [--key REV] [--jobs N]`: Score finished runs using the harness at `--judge` against the answer keys (`evals/`) at `--key`. Both default to the batch commit. Runs already scored for that `(judge, key)` pair are skipped.
 - `report --batch ID... [--judge REV] [--key REV]`: Print metric tables across batches and write unmatched findings to `scores/<judge>-<key>/unlabeled.yaml` in each batch directory.
 - `batches`: List stored batches with finished and failed slot counts.
-- `ci OUT`: Review the checked-out pull request (`BASE`, `PR_NUMBER`, `PR_TITLE`, `PR_BODY`, and optional `HEAD_SHA` and `PRIOR_REPORT`) and write the comment body and inline review comments as JSON to `OUT`.
+- `ci OUT`: Review the checked-out pull request (`BASE`, `PR_NUMBER`, `PR_TITLE`, `PR_BODY`, and optional `HEAD_SHA` and `PRIOR_REPORT`) and write the comment body, the inline review comments and the count of action items as JSON to `OUT`. `TRIER_REPO` names the trier checkout to take the variants and guidance from, so the command can review another repository; by default it is the current checkout.
 
 ## Credentials and storage
 

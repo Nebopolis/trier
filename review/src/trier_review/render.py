@@ -45,12 +45,13 @@ def _size(size: Size) -> str:
     return ", ".join(f"{name} +{_span(lines.added)}/-{_span(lines.removed)}" for name, lines in shown) or "no lines"
 
 
-def _items(review: Review) -> list[ActionItem]:
+def action_items(review: Review) -> list[ActionItem]:
+    """The findings a change is asked to act on."""
     return [f for f in review.findings if isinstance(f, ActionItem)]
 
 
 def _counts(review: Review) -> str:
-    items = _items(review)
+    items = action_items(review)
     kinds = ", ".join(f"{sum(i.kind == kind for i in items)} {kind}" for kind in sorted({i.kind for i in items}))
     there = sum(isinstance(f, AlreadyThere) for f in review.findings)
     limits = sum(isinstance(f, KnownLimit) for f in review.findings)
@@ -130,7 +131,7 @@ def read_report(text: str) -> Prior:
 
 def comment(review: Review, failures: Failures = Failures(), plan: PlanRecord | None = None, head: str | None = None) -> str:
     """The review as one pull request comment in Markdown, saying so first when the run went on without a find pass or a ruling, and ending with the planner's line when a planner chose the passes. Given the reviewed head, it ends with the hidden block the next review reads, left out when it would pass GitHub's limit."""
-    items = _items(review)
+    items = action_items(review)
     parts = [review.verdict, _counts(review)]
     if failures:
         parts.insert(0, f"**Partial review:** {failures.describe()}.")
@@ -159,7 +160,7 @@ def comment(review: Review, failures: Failures = Failures(), plan: PlanRecord | 
 def inline(review: Review, changed: ChangedLines) -> list[InlineComment]:
     """One comment per action item, on its first site the diff shows."""
     comments = []
-    for item in _items(review):
+    for item in action_items(review):
         site = next((s for s in item.sites if s.line is not None and changed.shows(s.path, s.line)), None)
         if site is not None:
             body = (
