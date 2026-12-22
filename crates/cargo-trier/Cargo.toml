@@ -10,6 +10,8 @@ repository.workspace = true
 [dependencies]
 # The audit, the counts and the table.
 trier = { workspace = true }
+# The commit this build is from, which `--version` prints.
+trier-facts = { workspace = true }
 # The report, its printing and the runs' faults.
 trier-run = { workspace = true }
 # The command line read into its commands.
