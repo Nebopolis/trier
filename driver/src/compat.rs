@@ -1,8 +1,6 @@
 //! The compiler's internal crates, which no other module names, and each place where the releases of `trier_facts::releases` differ, with one arm per release. `build.rs` sets the cfg `release` to the toolchain's release.
 
 pub(crate) extern crate rustc_ast as ast;
-#[cfg(release = "1.101")]
-extern crate rustc_attr_ir as attr_ir;
 pub(crate) extern crate rustc_driver as driver;
 pub(crate) extern crate rustc_hir as hir;
 pub(crate) extern crate rustc_interface as interface;
@@ -12,13 +10,10 @@ pub(crate) extern crate rustc_span as span;
 pub(crate) extern crate rustc_type_ir as type_ir;
 
 use hir::def_id::{DefId, LocalDefId};
-use hir::{HirId, Item, ItemKind, PathSegment, UseKind, UsePath};
-use middle::ty::{Clause, TyCtxt};
+use hir::{Item, ItemKind, PathSegment, UseKind, UsePath};
+use middle::ty::{Clause, Ty, TyCtxt, TyKind, TypeFoldable, TypingEnv};
 use span::Span;
-use trier_facts::LintName;
 use type_ir::Unnormalized;
-
-use crate::facts::Token;
 
 /// The pattern of a constant's `DefKind`, which has fields in 1.98 and 1.99.
 #[cfg(any(release = "1.98", release = "1.99"))]
@@ -29,7 +24,7 @@ macro_rules! def_const {
 }
 
 /// The pattern of a constant's `DefKind`.
-#[cfg(any(release = "1.100", release = "1.101"))]
+#[cfg(any(release = "1.100", release = "1.101", release = "1.102"))]
 macro_rules! def_const {
     () => {
         $crate::compat::hir::def::DefKind::Const
@@ -45,7 +40,7 @@ macro_rules! def_assoc_const {
 }
 
 /// The pattern of an associated constant's `DefKind`.
-#[cfg(any(release = "1.100", release = "1.101"))]
+#[cfg(any(release = "1.100", release = "1.101", release = "1.102"))]
 macro_rules! def_assoc_const {
     () => {
         $crate::compat::hir::def::DefKind::AssocConst
@@ -62,8 +57,64 @@ pub(crate) use middle::ty::print::with_forced_trimmed_paths;
 pub(crate) use driver::run_compiler;
 
 /// Runs the compiler on its arguments with the driver's callbacks; 1.101 renames it.
-#[cfg(release = "1.101")]
+#[cfg(any(release = "1.101", release = "1.102"))]
 pub(crate) use driver::compiler_entrypoint as run_compiler;
+
+/// How the compiler prints its errors before it has read its arguments.
+#[cfg(any(
+    release = "1.98",
+    release = "1.99",
+    release = "1.100",
+    release = "1.101"
+))]
+pub(crate) use session::config::ErrorOutputType;
+
+/// How the compiler prints its errors before it has read its arguments.
+#[cfg(release = "1.102")]
+pub(crate) use session::output::ErrorOutputType;
+
+/// What kind of type `ty` is, by value; before 1.102 the compiler gives it by reference.
+#[cfg(any(
+    release = "1.98",
+    release = "1.99",
+    release = "1.100",
+    release = "1.101"
+))]
+pub(crate) fn kind(ty: Ty<'_>) -> TyKind<'_> {
+    *ty.kind()
+}
+
+/// What kind of type `ty` is, by value.
+#[cfg(release = "1.102")]
+pub(crate) fn kind(ty: Ty<'_>) -> TyKind<'_> {
+    ty.kind()
+}
+
+/// The environment in which code after analysis sees the types of `def_id`, opaque ones revealed, and `value`, which analysis gave, as that environment reads it.
+#[cfg(any(
+    release = "1.98",
+    release = "1.99",
+    release = "1.100",
+    release = "1.101"
+))]
+pub(crate) fn post_analysis<'tcx, T: TypeFoldable<TyCtxt<'tcx>>>(
+    tcx: TyCtxt<'tcx>,
+    def_id: DefId,
+    value: T,
+) -> (TypingEnv<'tcx>, T) {
+    (TypingEnv::post_analysis(tcx, def_id), value)
+}
+
+/// The environment in which code after analysis sees the types of `def_id`, opaque ones revealed, and `value`, which analysis gave, as that environment reads it. 1.102 marks an alias that analysis could not see through, which the environment has to look at again.
+#[cfg(release = "1.102")]
+pub(crate) fn post_analysis<'tcx, T: TypeFoldable<TyCtxt<'tcx>>>(
+    tcx: TyCtxt<'tcx>,
+    def_id: DefId,
+    value: T,
+) -> (TypingEnv<'tcx>, T) {
+    let input = TypingEnv::post_analysis_invalidating_rigid_aliases(tcx, def_id, value);
+    (input.typing_env, input.value.skip_normalization())
+}
 
 /// The bounds and `where` clauses of the item `def_id`'s own generics; 1.98 calls them predicates.
 #[cfg(release = "1.98")]
@@ -75,7 +126,12 @@ pub(crate) fn clauses(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<Clause<'_>> {
 }
 
 /// The bounds and `where` clauses of the item `def_id`'s own generics.
-#[cfg(any(release = "1.99", release = "1.100", release = "1.101"))]
+#[cfg(any(
+    release = "1.99",
+    release = "1.100",
+    release = "1.101",
+    release = "1.102"
+))]
 pub(crate) fn clauses(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<Clause<'_>> {
     let instantiated = tcx.clauses_of(def_id).instantiate_identity(tcx);
     (instantiated.clauses.into_iter())
@@ -115,7 +171,7 @@ pub(crate) fn use_leaves(tcx: TyCtxt<'_>) -> Vec<UseLeaf<'_>> {
 }
 
 /// Each name or glob that the crate's `use` items bring in, through the trees of each list.
-#[cfg(any(release = "1.100", release = "1.101"))]
+#[cfg(any(release = "1.100", release = "1.101", release = "1.102"))]
 pub(crate) fn use_leaves(tcx: TyCtxt<'_>) -> Vec<UseLeaf<'_>> {
     fn leaves<'hir>(
         tree: &'hir hir::UseTree<'hir>,
@@ -153,7 +209,7 @@ pub(crate) fn list_prefixes<'hir>(_item: &'hir Item<'hir>) -> Vec<&'hir PathSegm
 }
 
 /// The segments of each list's prefix in the `use` item `item`, which the walk of its paths does not name: a list's prefix resolves to nothing as a whole.
-#[cfg(any(release = "1.100", release = "1.101"))]
+#[cfg(any(release = "1.100", release = "1.101", release = "1.102"))]
 pub(crate) fn list_prefixes<'hir>(item: &'hir Item<'hir>) -> Vec<&'hir PathSegment<'hir>> {
     fn prefixes<'hir>(tree: &'hir hir::UseTree<'hir>, found: &mut Vec<&'hir PathSegment<'hir>>) {
         if let UseKind::Nested { items } = tree.kind {
@@ -166,97 +222,6 @@ pub(crate) fn list_prefixes<'hir>(item: &'hir Item<'hir>) -> Vec<&'hir PathSegme
     let mut found = Vec::new();
     if let ItemKind::Use(tree) = &item.kind {
         prefixes(tree, &mut found);
-    }
-    found
-}
-
-/// An `allow` or `expect` attribute: its span, the tokens it is written with, and each lint it names. A word that is no lint's name names nothing rustc switches off.
-pub(crate) struct SwitchOffAttr {
-    pub(crate) span: Span,
-    pub(crate) written: Vec<Token>,
-    pub(crate) lints: Vec<LintName>,
-}
-
-/// The `allow` and `expect` attributes on `id`. Their tokens are the attribute's name and each segment of each lint's path.
-#[cfg(any(release = "1.98", release = "1.99", release = "1.100"))]
-pub(crate) fn switch_offs(tcx: TyCtxt<'_>, id: HirId) -> Vec<SwitchOffAttr> {
-    use ast::attr::AttributeExt as _;
-    use span::sym;
-    (tcx.hir_attrs(id).iter())
-        .filter_map(|attr| {
-            let name = [sym::expect, sym::allow]
-                .into_iter()
-                .find(|name| attr.has_name(*name))?;
-            let (Some(listed), Some(path)) = (attr.meta_item_list(), attr.path_span()) else {
-                return None;
-            };
-            let words: Vec<_> = (listed.iter())
-                .filter_map(|inner| inner.meta_item())
-                .filter(|item| item.is_word())
-                .collect();
-            let written = std::iter::once(Token {
-                at: path,
-                text: name,
-            })
-            .chain(
-                (words.iter().flat_map(|item| &item.path.segments)).map(|segment| Token {
-                    at: segment.ident.span,
-                    text: segment.ident.name,
-                }),
-            )
-            .collect();
-            let lints = (words.iter())
-                .filter_map(|item| {
-                    let segments: Vec<String> = (item.path.segments.iter())
-                        .map(|segment| segment.ident.name.to_string())
-                        .collect();
-                    segments.join("::").parse().ok()
-                })
-                .collect();
-            Some(SwitchOffAttr {
-                span: attr.span(),
-                written,
-                lints,
-            })
-        })
-        .collect()
-}
-
-/// The `allow` and `expect` attributes on `id`. 1.101 parses each into lint checks that keep no span of the attribute's name, so the tokens are each lint's path.
-#[cfg(release = "1.101")]
-pub(crate) fn switch_offs(tcx: TyCtxt<'_>, id: HirId) -> Vec<SwitchOffAttr> {
-    use attr_ir::lint::LintCheckKind;
-    use attr_ir::{Attribute, AttributeKind};
-    use span::Symbol;
-    let mut found: Vec<SwitchOffAttr> = Vec::new();
-    let mut last_attr = None;
-    for attr in tcx.hir_attrs(id) {
-        let Attribute::Parsed(AttributeKind::LintCheck(checks)) = attr else {
-            continue;
-        };
-        for check in checks {
-            if !matches!(check.kind, LintCheckKind::Allow | LintCheckKind::Expect) {
-                continue;
-            }
-            let written = check.lint_name.to_string();
-            let token = Token {
-                at: check.lint_span,
-                text: Symbol::intern(&written),
-            };
-            let lint = written.parse().ok();
-            match found.last_mut() {
-                Some(last) if last_attr == Some(check.attr_id.attr_id) => {
-                    last.written.push(token);
-                    last.lints.extend(lint);
-                }
-                _ => found.push(SwitchOffAttr {
-                    span: check.attr_span,
-                    written: vec![token],
-                    lints: lint.into_iter().collect(),
-                }),
-            }
-            last_attr = Some(check.attr_id.attr_id);
-        }
     }
     found
 }

@@ -238,10 +238,10 @@ mod inner {
         }
     }
 
-    /// A switch-off through `cfg_attr`, and an inner one in a body.
+    /// A switch-off through `cfg_attr`, and an inner one in a body that also names a lint by the name it had before a rename.
     #[cfg_attr(not(test), allow(non_snake_case))]
     fn Shouty() {
-        #![allow(unused_variables)]
+        #![allow(unused_variables, unused_doc_comment)]
         let quiet = 1;
     }
 

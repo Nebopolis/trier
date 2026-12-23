@@ -11,7 +11,6 @@ use std::process::ExitCode;
 
 use compat::middle::ty::TyCtxt;
 use compat::session::EarlyDiagCtxt;
-use compat::session::config::ErrorOutputType;
 use compat::span::Symbol;
 
 /// The compiler's crates, and the arms of each place where the supported releases differ.
@@ -22,7 +21,9 @@ mod facts;
 mod items;
 /// The lists the driver follows: `clippy.toml`'s entries and the panicking items compiled in.
 mod lists;
-/// The walk of the crate's bodies and signatures: references, sites, panics and switch-offs.
+/// The crate's `allow` and `expect` attributes, read from its syntax tree before the compiler lowers it. From 1.102 lowering keeps a renamed lint's new name only, and drops a lint whose tool is not running, such as each of clippy's.
+mod switch_offs;
+/// The walk of the crate's bodies and signatures: references, sites and panics.
 mod walk;
 
 /// The value of the environment variable `name`, which goes into the compile's dep-info, so cargo reruns the driver when it changes.
@@ -35,7 +36,7 @@ fn read_env(sess: &compat::session::Session, name: &str) -> Option<OsString> {
     value
 }
 
-/// The driver's callbacks: its inputs, read once the session exists.
+/// The driver's callbacks: its inputs, read once the session exists, and what it reads before lowering.
 struct Driver {
     /// The checkout's top.
     root: Option<PathBuf>,
@@ -43,6 +44,8 @@ struct Driver {
     clippy: Option<PathBuf>,
     /// The listed trait paths, one per line; none listed when the variable is unset.
     traits: String,
+    /// The crate's `allow` and `expect` attributes.
+    switch_offs: Vec<switch_offs::SwitchOffAttr>,
 }
 
 impl compat::driver::Callbacks for Driver {
@@ -69,20 +72,36 @@ impl compat::driver::Callbacks for Driver {
         compat::driver::Compilation::Continue
     }
 
+    fn after_expansion(
+        &mut self,
+        _compiler: &compat::interface::interface::Compiler,
+        tcx: TyCtxt<'_>,
+    ) -> compat::driver::Compilation {
+        self.switch_offs = switch_offs::read(tcx);
+        compat::driver::Compilation::Continue
+    }
+
     fn after_analysis(
         &mut self,
         _compiler: &compat::interface::interface::Compiler,
         tcx: TyCtxt<'_>,
     ) -> compat::driver::Compilation {
         if let Some(root) = &self.root {
-            write(tcx, root, self.clippy.as_deref(), &self.traits);
+            let switch_offs = std::mem::take(&mut self.switch_offs);
+            write(tcx, root, self.clippy.as_deref(), &self.traits, switch_offs);
         }
         compat::driver::Compilation::Continue
     }
 }
 
 /// Gathers the crate's facts and writes them in the folder for this driver's build beside the compile's metadata; a failure to write fails the compile.
-fn write(tcx: TyCtxt<'_>, root: &Path, clippy: Option<&Path>, traits: &str) {
+fn write(
+    tcx: TyCtxt<'_>,
+    root: &Path,
+    clippy: Option<&Path>,
+    traits: &str,
+    switch_offs: Vec<switch_offs::SwitchOffAttr>,
+) {
     let outputs = tcx.output_filenames(());
     let compat::session::config::OutFileName::Real(metadata) =
         compat::session::output::filename_for_metadata(tcx.sess, outputs)
@@ -93,6 +112,7 @@ fn write(tcx: TyCtxt<'_>, root: &Path, clippy: Option<&Path>, traits: &str) {
     let written = written.and_then(|(id, lists)| {
         let mut facts = facts::Builder::new(tcx, root, lists);
         items::gather(&mut facts);
+        switch_offs::record(&mut facts, switch_offs);
         walk::walk(&mut facts);
         let path = trier_facts::CrateFacts::file(id, &metadata);
         (facts.built.write(&path)).map_err(|error| Fault(format!("{}: {error}", path.display())))
@@ -175,7 +195,7 @@ fn main() -> ExitCode {
     if !given.first().is_some_and(names_self) {
         return pass_through(&given);
     }
-    let early_dcx = EarlyDiagCtxt::new(ErrorOutputType::default());
+    let early_dcx = EarlyDiagCtxt::new(compat::ErrorOutputType::default());
     let mut args = compat::driver::args::raw_args(&early_dcx);
     // The member's compile is `<driver> <driver> <rustc> <args>`: the outer wrapper, then the driver as the inner one, which is the rustc.
     args.drain(1..3.min(args.len()));
@@ -187,6 +207,7 @@ fn main() -> ExitCode {
         root: None,
         clippy: None,
         traits: String::new(),
+        switch_offs: Vec::new(),
     };
     compat::driver::catch_with_exit_code(|| compat::run_compiler(&args, &mut driver))
 }

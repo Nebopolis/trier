@@ -94,6 +94,13 @@ const EXPECTED: &[(Measure, Option<&str>, &str, u64)] = &[
         "fixture_a",
         3,
     ),
+    // A renamed lint counts under the name the attribute writes.
+    (
+        Measure::SwitchOffs,
+        Some("unused_doc_comment"),
+        "fixture_a",
+        1,
+    ),
     (Measure::SwitchOffs, Some("unused_mut"), "fixture_a", 1),
     (Measure::SwitchOffs, Some("dead_code"), "fixture_a", 1),
     (Measure::SwitchOffs, Some("non_snake_case"), "fixture_a", 1),
