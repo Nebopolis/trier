@@ -46,4 +46,6 @@ When a six-week release promotes `beta` to `<new-stable>` and advances `beta` to
 
 ## Mid-cycle `beta` updates
 
+CI's `driver (beta)` job passes even when a step fails, and shows the failure as an annotation on the run.
+
 If a subsequent `beta` update changes internal compiler APIs before the next stable release, repeat steps 4 and 5 for `<new-beta>`.
