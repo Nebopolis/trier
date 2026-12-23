@@ -5,6 +5,7 @@
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::LazyLock;
 
 use clap::{Args, Parser, Subcommand};
 use trier::count::facts::Installed;
@@ -12,6 +13,7 @@ use trier::count::measures::Measure;
 use trier::count::{Counter, Counting, Workspaces};
 use trier::history::History;
 use trier::report::Check;
+use trier_facts::Commit;
 use trier_run::checkout::{Within, Workspace};
 use trier_run::fault::{Fault, Need};
 use trier_run::report::Report;
@@ -30,9 +32,13 @@ enum Cargo {
     Trier(Trier),
 }
 
+/// The version `--version` prints: the package's, and the first ten digits of the commit this build is from.
+static VERSION: LazyLock<String> =
+    LazyLock::new(|| format!("{} ({:.10})", env!("CARGO_PKG_VERSION"), Commit::built()));
+
 /// Audit Cargo workspaces, summarize structural metrics per crate, and report git change sizes.
 #[derive(Debug, Args)]
-#[command(version)]
+#[command(version = VERSION.as_str())]
 struct Trier {
     /// Skip the first N findings in report order.
     #[arg(long, global = true, default_value_t = 0)]
