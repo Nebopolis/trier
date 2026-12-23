@@ -40,7 +40,11 @@ jobs:
         working-directory: driver
     steps:
       - uses: actions/checkout@v7.0.1
+      # Beta moves to an unlisted release days before each stable one, so its failures are annotations and the job passes.
       - run: rustup toolchain install ${{ matrix.rust }} --profile minimal --component rustc-dev,clippy,rustfmt
+        continue-on-error: ${{ matrix.rust == 'beta' }}
       # The test counts the fixture with the driver it built, which checks the fixture's counts.
       - run: cargo test --locked
+        continue-on-error: ${{ matrix.rust == 'beta' }}
       - run: cargo clippy --locked --all-targets -- -D warnings
+        continue-on-error: ${{ matrix.rust == 'beta' }}
