@@ -1182,7 +1182,10 @@ fn global(facts: &mut Builder<'_>, def_id: DefId, kind: DefKind) {
             mutability: Mutability::Mut,
             ..
         } => true,
-        DefKind::Static { .. } => !ty.is_freeze(tcx, ty::TypingEnv::post_analysis(tcx, def_id)),
+        DefKind::Static { .. } => {
+            let (env, ty) = compat::post_analysis(tcx, def_id, ty);
+            !ty.is_freeze(tcx, env)
+        }
         def_const!() => local_key,
         _ => false,
     };
@@ -1342,9 +1345,9 @@ fn raw_form<'tcx>(tcx: TyCtxt<'tcx>, owner: DefId, ty: Ty<'tcx>) -> Option<RawFo
 
 /// The raw form `ty` itself is, with no look at bounds.
 fn raw_type<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> Option<RawForm> {
-    match ty.kind() {
+    match compat::kind(ty) {
         ty::Str => Some(RawForm::Str),
-        ty::Slice(element) if *element == tcx.types.u8 => Some(RawForm::Bytes),
+        ty::Slice(element) if element == tcx.types.u8 => Some(RawForm::Bytes),
         ty::Adt(adt, args) => raw_adt(tcx, adt.did(), args.types().next()),
         _ => None,
     }

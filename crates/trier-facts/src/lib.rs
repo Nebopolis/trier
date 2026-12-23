@@ -291,12 +291,12 @@ pub const CONF_DIR_VAR: &str = "CLIPPY_CONF_DIR";
 /// The stable Rust releases the driver builds on, oldest first, each the name of its rustup toolchain.
 const STABLE: [&str; 3] = ["1.98", "1.99", "1.100"];
 
-/// The beta Rust release the driver also builds on, whose rustup toolchain is `beta`.
-const BETA: &str = "1.101";
+/// The Rust releases the driver also builds on that are not stable yet, oldest first. The `beta` toolchain is the last. Beta leaves a release a few days before it is stable, so there are two until then.
+const BETA: &[&str] = &["1.101", "1.102"];
 
 /// The Rust releases the driver builds on, oldest first: the driver's build sets its cfg `release` to one of them.
 pub fn releases() -> impl Iterator<Item = &'static str> {
-    STABLE.into_iter().chain([BETA])
+    STABLE.into_iter().chain(BETA.iter().copied())
 }
 
 /// The toolchains the driver builds on, and one that rustup installs, in the words a person reads after "a toolchain of".
@@ -304,8 +304,9 @@ pub fn releases() -> impl Iterator<Item = &'static str> {
 pub fn toolchains() -> String {
     let [.., newest] = STABLE;
     format!(
-        "Rust {} or beta ({BETA}), such as `rustup toolchain install {newest} --component rustc-dev,clippy,rustfmt`",
+        "Rust {} or beta ({}), such as `rustup toolchain install {newest} --component rustc-dev,clippy,rustfmt`",
         STABLE.join(", "),
+        BETA.join(", "),
     )
 }
 

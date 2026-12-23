@@ -563,7 +563,7 @@ impl<'tcx> Builder<'tcx> {
             ExpnKind::Macro(MacroKind::Derive, _) => Origin::Derive(author),
             ExpnKind::Macro(MacroKind::Attr, _) => Origin::Attr(author),
             ExpnKind::Macro(MacroKind::Bang, _) => Origin::Bang(author),
-            ExpnKind::Desugaring(_) | ExpnKind::AstPass(_) | ExpnKind::Root => Origin::Desugaring,
+            ExpnKind::Desugaring(..) | ExpnKind::AstPass(_) | ExpnKind::Root => Origin::Desugaring,
         }
     }
 

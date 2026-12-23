@@ -6,8 +6,8 @@ use crate::compat::hir::def::{CtorKind, CtorOf, DefKind, Res};
 use crate::compat::hir::def_id::{CRATE_DEF_ID, DefId};
 use crate::compat::hir::intravisit::{self, Visitor};
 use crate::compat::hir::{
-    Arm, BinOpKind, BodyId, CRATE_HIR_ID, Expr, ExprKind, HirId, ImplItem, Item, ItemKind, LetStmt,
-    MatchSource, Node, Pat, PatExprKind, PatKind, Path, QPath, Stmt, StmtKind, TraitItem,
+    Arm, BinOpKind, BodyId, Expr, ExprKind, HirId, ImplItem, Item, ItemKind, LetStmt, MatchSource,
+    Node, Pat, PatExprKind, PatKind, Path, QPath, Stmt, StmtKind, TraitItem,
 };
 use crate::compat::middle::hir::nested_filter;
 use crate::compat::middle::middle::privacy::Level;
@@ -19,7 +19,7 @@ use crate::facts::{Builder, Site, Token};
 use crate::items;
 use crate::lists::SiteMacro;
 
-/// Walks the crate's items and bodies for its references, enum sites, id uses and keys, disallowed uses, panics and switch-offs.
+/// Walks the crate's items and bodies for its references, enum sites, id uses and keys, disallowed uses and panics.
 pub(crate) fn walk(facts: &mut Builder<'_>) {
     let tcx = facts.tcx;
     let mut walker = Walker {
@@ -27,14 +27,12 @@ pub(crate) fn walk(facts: &mut Builder<'_>) {
         typeck: None,
         in_use: false,
         item: CRATE_DEF_ID.to_def_id(),
-        seen_attrs: HashSet::new(),
         seen_expansions: HashSet::new(),
         field_reads: HashMap::new(),
         assigned: HashSet::new(),
         dispatches: Vec::new(),
         domains: Vec::new(),
     };
-    walker.switch_offs(CRATE_HIR_ID);
     tcx.hir_walk_toplevel_module(&mut walker);
     walker.cases_traits();
 }
@@ -46,8 +44,6 @@ struct Walker<'a, 'tcx> {
     in_use: bool,
     /// The item the walk is inside.
     item: DefId,
-    /// The attributes read, by their span, which a statement and its `let` share.
-    seen_attrs: HashSet<Span>,
     /// The macro calls read, each once however many of its nodes the walk visits.
     seen_expansions: HashSet<ExpnId>,
     /// The field each local was bound from, by a struct pattern or a `let`.
@@ -176,7 +172,7 @@ impl<'tcx> Walker<'_, 'tcx> {
         }
         let ran = self.typeck_of(id).and_then(|typeck| {
             let args = tcx.erase_and_anonymize_regions(typeck.node_args(id));
-            let env = ty::TypingEnv::post_analysis(tcx, id.owner.to_def_id());
+            let (env, args) = compat::post_analysis(tcx, id.owner.to_def_id(), args);
             Instance::try_resolve(tcx, env, def_id, args).ok().flatten()
         });
         match ran.map(|instance| instance.def_id()) {
@@ -190,17 +186,6 @@ impl<'tcx> Walker<'_, 'tcx> {
     fn res(&mut self, res: Res, name: Ident) {
         if let Res::Def(_, def_id) = res {
             self.reference(def_id, name, None);
-        }
-    }
-
-    /// The `allow` and `expect` attributes on `id`.
-    fn switch_offs(&mut self, id: HirId) {
-        for attr in compat::switch_offs(self.tcx(), id) {
-            if !self.seen_attrs.insert(attr.span) {
-                continue;
-            }
-            let site = self.site(attr.span, &attr.written);
-            self.facts.switch_off(&site, attr.lints);
         }
     }
 
@@ -524,21 +509,21 @@ impl<'tcx> Walker<'_, 'tcx> {
         args: &'tcx [Expr<'tcx>],
     ) {
         let (ty::FnDef(function, _), ExprKind::Path(qpath)) =
-            (typeck.expr_ty(callee).kind(), &callee.kind)
+            (compat::kind(typeck.expr_ty(callee)), &callee.kind)
         else {
             return;
         };
         let Some(name) = last_name(qpath) else {
             return;
         };
-        if let DefKind::Ctor(_, CtorKind::Fn) = self.tcx().def_kind(*function) {
+        if let DefKind::Ctor(_, CtorKind::Fn) = self.tcx().def_kind(function) {
             if let Some(adt) = typeck.expr_ty(expr).ty_adt_def() {
-                let variant = adt.variant_with_ctor_id(*function);
+                let variant = adt.variant_with_ctor_id(function);
                 let filled = (variant.fields.iter().map(|field| field.name)).zip(args);
                 self.field_copies(typeck, (expr.span, name), variant, filled);
             }
         } else {
-            self.lookup(typeck, *function, name, args.iter());
+            self.lookup(typeck, function, name, args.iter());
         }
     }
 
@@ -798,10 +783,6 @@ impl<'tcx> Visitor<'tcx> for Walker<'_, 'tcx> {
         self.facts.tcx
     }
 
-    fn visit_id(&mut self, id: HirId) {
-        self.switch_offs(id);
-    }
-
     fn visit_nested_body(&mut self, id: BodyId) {
         let tcx = self.tcx();
         let old = self.typeck.replace(tcx.typeck_body(id));
@@ -944,15 +925,15 @@ impl<'tcx> Visitor<'tcx> for Walker<'_, 'tcx> {
                         self.construct(built);
                     }
                     // A tuple constructor, called or passed as a function, builds every field.
-                    if let ty::FnDef(ctor, _) = typeck.expr_ty(expr).kind()
-                        && let DefKind::Ctor(of, CtorKind::Fn) = self.tcx().def_kind(*ctor)
+                    if let ty::FnDef(ctor, _) = compat::kind(typeck.expr_ty(expr))
+                        && let DefKind::Ctor(of, CtorKind::Fn) = self.tcx().def_kind(ctor)
                     {
                         let tcx = self.tcx();
                         let adt = match of {
-                            CtorOf::Struct => tcx.adt_def(tcx.parent(*ctor)),
-                            CtorOf::Variant => tcx.adt_def(tcx.parent(tcx.parent(*ctor))),
+                            CtorOf::Struct => tcx.adt_def(tcx.parent(ctor)),
+                            CtorOf::Variant => tcx.adt_def(tcx.parent(tcx.parent(ctor))),
                         };
-                        let fields: Vec<DefId> = (adt.variant_with_ctor_id(*ctor).fields.iter())
+                        let fields: Vec<DefId> = (adt.variant_with_ctor_id(ctor).fields.iter())
                             .map(|field| field.did)
                             .collect();
                         for field in fields {
