@@ -8,6 +8,7 @@ use std::process::Command;
 
 use cargo_metadata::{Artifact, Package, PackageName, TargetKind};
 use sha2::Digest as _;
+use toml_edit::Document;
 use trier_facts::{
     BuildId, COMMIT_ARG, CONF_DIR_VAR, CasesTrait, Commit, Compile, Constructor, CrateFacts,
     CrateName, DRIVER_BIN, DefPath, toolchains,
@@ -403,6 +404,18 @@ impl Reader for FactsFiles {
     }
 }
 
+/// The program that the line `printed` of `cargo config get --show-origin build.rustc-wrapper` names. As in cargo, a path that is not absolute starts at the folder that holds the config file's own folder, and a bare name is looked up on `PATH`.
+fn configured_cache(printed: &str) -> Option<OsString> {
+    let (_, origin) = printed.trim_end().rsplit_once(" # ")?;
+    let config: Document<&str> = Document::parse(printed).ok()?;
+    let named = config.get("build")?.get("rustc-wrapper")?.as_str()?;
+    if !named.contains('/') {
+        return Some(named.into());
+    }
+    let start = Path::new(origin).parent()?.parent()?;
+    Some(start.join(named).into())
+}
+
 /// The compiler cache cargo is set to use for the workspace in `folder`: `RUSTC_WRAPPER` when set and not empty, else `CARGO_BUILD_RUSTC_WRAPPER`, else `build.rustc-wrapper` of cargo's config. Empty when none is set.
 fn cache(folder: &Path) -> OsString {
     for name in ["RUSTC_WRAPPER", "CARGO_BUILD_RUSTC_WRAPPER"] {
@@ -419,17 +432,16 @@ fn cache(folder: &Path) -> OsString {
             "-Zunstable-options",
             "config",
             "get",
-            "--format",
-            "json-value",
+            "--show-origin",
             "build.rustc-wrapper",
         ],
         &[("RUSTC_BOOTSTRAP", "1")],
         folder,
         None,
-        |printed| serde_json::from_str::<String>(printed).ok(),
+        configured_cache,
     );
     // A key that is not set is a failure of the command, and means no cache.
-    configured.map_or_else(|_| OsString::new(), OsString::from)
+    configured.unwrap_or_default()
 }
 
 /// The facts of every member compile of the workspace of `runs`, from `cargo check` with the driver as the members' compiler, `lookup` for its lists and the traits `into` lists, and the members' manifests.
@@ -485,4 +497,22 @@ pub(super) fn gather(
         into.compiles.push(Compiled { krate, sort, facts });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::configured_cache;
+
+    #[test]
+    fn a_relative_cache_starts_above_the_folder_of_its_config() {
+        for (named, found) in [
+            (".cargo/bin/kache", "/home/a/.cargo/bin/kache"),
+            ("/opt/kache", "/opt/kache"),
+            ("kache", "kache"),
+        ] {
+            let printed =
+                format!("build.rustc-wrapper = \"{named}\" # /home/a/.cargo/kache.toml\n");
+            assert_eq!(configured_cache(&printed), Some(found.into()));
+        }
+    }
 }
